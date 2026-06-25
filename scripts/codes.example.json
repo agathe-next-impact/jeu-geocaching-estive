@@ -1,0 +1,16 @@
+{
+  "_aide": "Copie ce fichier en scripts/codes.json (ignoré par git), renseigne les vrais codes, puis: node scripts/hash-codes.mjs. 'unlock' = code inscrit dans la boîte ; 'answer' = réponse de l'énigme ; 'mysteryCode' = résultat de l'équation finale.",
+  "boxes": {
+    "eglise-st-beauzire": { "unlock": "", "answer": "" },
+    "croix-de-bethleem": { "unlock": "", "answer": "" },
+    "ancienne-ecole-garcons": { "unlock": "", "answer": "" },
+    "foirail": { "unlock": "", "answer": "" },
+    "route-des-montagnes": { "unlock": "", "answer": "" },
+    "chemin-du-calvaire": { "unlock": "", "answer": "" },
+    "plan-eau-pioulat": { "unlock": "", "answer": "" }
+  },
+  "final": {
+    "phrase": "",
+    "mysteryCode": ""
+  }
+}

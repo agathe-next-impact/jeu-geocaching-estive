@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Loupe et vache">
+  <rect width="512" height="512" rx="112" fill="#41495a"/>
+  <circle cx="218" cy="210" r="112" fill="#faf7f0"/>
+  <circle cx="218" cy="210" r="72" fill="#e8e1d3"/>
+  <path d="M302 294l105 105" stroke="#faf7f0" stroke-width="54" stroke-linecap="round"/>
+  <circle cx="195" cy="190" r="16" fill="#41495a"/>
+  <circle cx="246" cy="190" r="16" fill="#41495a"/>
+  <path d="M185 240c22 20 48 20 70 0" stroke="#41495a" stroke-width="14" stroke-linecap="round" fill="none"/>
+</svg>
