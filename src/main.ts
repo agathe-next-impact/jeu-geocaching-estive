@@ -7,6 +7,7 @@ import { alphabetRanks, decodeMorse, rot13 } from './lib/riddleTools';
 import { allBoxesSolved, collectedPhrase, computeScore, elapsedMinutes } from './lib/score';
 import { computeBadges, computeRank, solvedCount } from './lib/achievements';
 import { clearState, loadState, saveState } from './lib/storage';
+import { initPwaInstall } from './lib/pwaInstall';
 import type { GameState, TrailBox, TrailPoint } from './types';
 
 const appRoot = document.querySelector<HTMLDivElement>('#app');
@@ -983,6 +984,9 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
     });
   });
 }
+
+// Bannière « Installer en PWA » (indépendante du cycle de rendu de #app).
+initPwaInstall();
 
 render();
 
