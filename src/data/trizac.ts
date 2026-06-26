@@ -26,7 +26,7 @@ const lqip = (ground: string, sky: string): string =>
  */
 export const TRIZAC_TRAIL: TrailConfig = {
   id: 'trizac-inquistaire-v1',
-  name: "L'Inquistaire Auvernhat",
+  name: "Geochaching de Trizac",
   commune: 'Trizac, Cantal · Auvergne',
   startLabel: 'Mairie de Trizac (point de départ)',
   start: { lat: 45.25341, lng: 2.53819 },

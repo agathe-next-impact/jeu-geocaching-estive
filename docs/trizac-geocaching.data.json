@@ -2,8 +2,8 @@
   "$comment": "Source de donnees canonique du jeu de geocaching de Trizac. Single source of truth pour la PWA. NE PAS publier les solutions cote client en clair : voir GEOCACHING-TRIZAC.md, section 'Logique applicative'.",
   "meta": {
     "id": "geocaching-trizac",
-    "titre": "L'Inquistaire Auvernhat",
-    "sousTitre": "Le Detective Auvergnat - Le Geochaching de Trizac",
+    "titre": "Geocaching de Trizac",
+    "sousTitre": "Le Detective Auvergnat - Le Geocaching de Trizac",
     "mascotte": {
       "nom": "Triz",
       "description": "La vache trizacoise qui guide le joueur a la decouverte du village de Trizac, a travers enigmes et cachettes."

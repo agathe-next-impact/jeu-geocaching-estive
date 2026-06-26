@@ -8,7 +8,7 @@
 
 ## 1. Présentation
 
-**L'Inquistaire Auvernhat** (« Le Détective Auvergnat ») est un parcours de géocaching pédestre dans le village de **Trizac** (Cantal, Auvergne). Le joueur suit **Triz**, une vache trizacoise, qui l'emmène de cachette en cachette à la découverte du patrimoine local.
+**Géocaching de Trizac** (« Le Détective Auvergnat ») est un parcours de géocaching pédestre dans le village de **Trizac** (Cantal, Auvergne). Le joueur suit **Triz**, une vache trizacoise, qui l'emmène de cachette en cachette à la découverte du patrimoine local.
 
 - **8 boîtes** à trouver : **7 boîtes de parcours** (libres dans l'ordre) + **1 boîte finale** (l'aboutissement).
 - Chaque boîte est physiquement protégée par un **cadenas à code** (4 chiffres).
