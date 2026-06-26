@@ -21,6 +21,7 @@ function normalizeInput(value) {
   return String(value)
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
+    .replace(/[.,;:!?'"`()\[\]{}]/g, ' ')
     .trim()
     .toUpperCase()
     .replace(/\s+/g, ' ');

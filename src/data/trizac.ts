@@ -10,119 +10,127 @@ const lqip = (ground: string, sky: string): string =>
   `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='9' preserveAspectRatio='none'%3E%3Crect width='16' height='9' fill='%23${ground}'/%3E%3Crect width='16' height='5' fill='%23${sky}'/%3E%3C/svg%3E`;
 
 /**
- * Parcours éditorial enrichi avec des informations publiques sur Trizac.
+ * Parcours « L'Inquistaire Auvernhat » à Trizac (Cantal).
  *
- * Important : les codes ci-dessous sont des codes jouables de démonstration.
- * Avant une mise en production, remplace les codes par des indices vérifiés sur le terrain
- * ou par les vrais codes inscrits dans les boîtes physiques.
+ * Données canoniques : `docs/trizac-geocaching.data.json` (cf. `docs/GEOCACHING-TRIZAC.md`).
+ *
+ * Chaque boîte est protégée par un cadenas à 4 chiffres (énigme de terrain :
+ * observation / morse / rang-alphabet / substitution). Une fois ouverte, le
+ * joueur y trouve un mot chiffré en ROT13 qu'il déchiffre pour reconstituer
+ * la phrase finale. Les pierres peintes (une par boîte) servent à l'équation
+ * mystère dont le résultat (2026) ouvre la 8e boîte au Couvent.
+ *
+ * Sécurité : les codes et réponses ne sont JAMAIS stockés en clair dans le
+ * bundle. Seuls les hashs SHA-256 (normalisés, voir `src/lib/hash.ts`) sont
+ * embarqués côté client.
  */
 export const TRIZAC_TRAIL: TrailConfig = {
-  id: 'trizac-web-v2',
-  name: "Geocaching de l'estive",
-  commune: 'Trizac, Cantal · 965 m d’altitude',
-  startLabel: 'Mairie de Trizac',
+  id: 'trizac-inquistaire-v1',
+  name: "L'Inquistaire Auvernhat",
+  commune: 'Trizac, Cantal · Auvergne',
+  startLabel: 'Mairie de Trizac (point de départ)',
   start: { lat: 45.25341, lng: 2.53819 },
   defaultZoom: 15,
-  tagline: 'Une enquête entre pierre romane, estives, vaches Salers et eaux du Pioulat.',
+  tagline: 'Suis Triz la vache de Trizac, déchiffre 7 mots et trouve la dernière boîte.',
   intro:
-    "Triz a trouvé un vieux carnet d'estive. Sept sceaux y manquent : la pierre, la croix, l'école, le foirail, la montagne, la mémoire et l'eau. Retrouve-les pour révéler le secret du village.",
+    "Triz t'emmène de cachette en cachette à travers le village. À chaque boîte : un cadenas à ouvrir, un mot en ROT13 à déchiffrer, une pierre peinte à noter. La phrase finale révèle où se cache la dernière boîte ; l'équation des pierres en donne le code.",
   boxes: [
     {
       id: 'eglise-st-beauzire',
       order: 1,
-      name: 'Église Saint-Beauzire',
+      name: "L'Église Saint-Beauzire",
       plusCode: '7G3Q+F3V',
       point: { lat: 45.25375, lng: 2.5376 },
       radiusMeters: 30,
-      unlockCodeHash: '4523540f1504cd17100c4835e85b7eefd49911580f8efff0599a8f283be6b9e3',
+      unlockCodeHash: '12fb7b835d44de11f6cf0365cd49304d84fe9eeff9fdcd21330f8fcd9eaf1b81',
       icon: '⛪',
-      visualTag: 'Pierre romane',
+      visualTag: 'Pierre romane · CASCADE',
       image: '/places/eglise-st-beauzire.webp',
       imageAlt: 'Façade romane et porche de l’église Saint-Beauzire de Trizac',
       blurDataURL: lqip('6b4f37', 'c9b48f'),
       lore:
-        "Premier sceau : la pierre. Triz commence l’enquête là où le village garde sa mémoire la plus ancienne.",
+        "Première étape : la pierre. L'église romane de Trizac garde la mémoire la plus ancienne du village.",
       localFact:
-        "L’église Saint-Beauzire est décrite comme une église romane auvergnate ; le grand porche est précédé d’un escalier semi-circulaire de 17 degrés.",
+        "Dans la boîte tu trouveras une pierre peinte motif CASCADE : note la valeur peinte dessus, elle te servira pour l'équation finale.",
       fieldMission:
-        'Compte les marches du porche depuis l’espace public. Le code de démonstration est ce nombre.',
+        "Avant la boîte, emprunte l'allée des jardins (vers 7G3P+5PP) et observe les murs : tu y trouveras le code à 4 chiffres du cadenas.",
       riddle: {
         type: 'rot13',
-        title: 'La bénédiction de la pierre',
+        title: 'Le mot de l’église',
         prompt:
-          "Déchiffre au ROT13 le message GVEM, puis saisis le mot obtenu pour récupérer le premier fragment.",
-        answerHash: 'ac8d5d432599f3fde7203f90f30655e95e8996a9720701676ceaf88b9bc88c6b',
-        collectedWord: 'TRIZ',
+          "Dans la boîte, tu as trouvé un mot chiffré : QREAVRER OBVGR. Déchiffre-le en ROT13 (chaque lettre est décalée de 13 positions) puis saisis le mot clair.",
+        answerHash: '07c07c012938b3734b2064a0700516010f311c856dd17838a73cff3e9436b7fd',
+        collectedWord: 'DERNIERE BOITE',
         hints: [
-          'Le ROT13 décale chaque lettre de 13 positions.',
-          'G devient T, V devient I, E devient R, M devient Z.',
-          'Réponse attendue : TRIZ.'
+          "Outil ROT13 ci-dessous : colle QREAVRER OBVGR, clique « Déchiffrer ».",
+          "ROT13 est auto-inverse : appliquer deux fois redonne le texte d'origine.",
+          "Deux mots, 7 et 5 lettres : DERNIERE puis BOITE."
         ]
       }
     },
     {
       id: 'croix-de-bethleem',
       order: 2,
-      name: 'Croix de Bethléem',
+      name: 'La Croix de Bethléem',
       plusCode: '7G3R+CPV',
       point: { lat: 45.25362, lng: 2.54179 },
       radiusMeters: 30,
-      unlockCodeHash: '23bda7e892e72810f5815bdefb5226930d70f7bd532ec0ca94d02126d97005f5',
+      unlockCodeHash: 'c73c63198a1338f0d19547e3d07db9dc25babedc30ae35b80426d48afe73624c',
       icon: '✚',
-      visualTag: 'Croix & chemins',
+      visualTag: 'Carrefour · PUY MARY',
       image: '/places/croix-de-bethleem.webp',
       imageAlt: 'Croix de pierre au carrefour du bourg de Trizac',
       blurDataURL: lqip('5c6b3a', 'b9c79a'),
       lore:
-        'Deuxième sceau : le carrefour. La croix sert de repère à ceux qui traversent le bourg et à ceux qui savent lever les yeux.',
+        "Deuxième étape : le carrefour. Au cœur du bourg, la croix indique à Triz le bon chemin.",
       localFact:
-        'Trizac est un village de montagne installé au cœur du Parc naturel régional des Volcans d’Auvergne, entouré de prairies et de panoramas ouverts.',
+        "Dans la boîte tu trouveras une pierre peinte motif PUY MARY (le sommet emblématique du Cantal) : note la valeur peinte dessus pour l'équation finale.",
       fieldMission:
-        'Observe la croix et son environnement. Le code de démonstration est le mot CROIX.',
+        "En route, prends la rue du Lavoir puis la rue de Lachamp. Sur le chemin, l'enseigne du café affiche le code à 4 chiffres (aucun chiffre n'y est doublé).",
       riddle: {
-        type: 'observation',
-        title: 'Le serment du carrefour',
+        type: 'rot13',
+        title: 'Le mot du carrefour',
         prompt:
-          "Triz te pose une question simple : que fait-elle avec le secret du village ? Saisis le verbe.",
-        answerHash: 'bb97bf8d000ba81e56eccefe7e3670d8b15b666203ab95250b1568ac19b554d0',
-        collectedWord: 'GARDE',
+          "Mot chiffré trouvé dans la boîte : QRCNEG. Déchiffre-le en ROT13 et saisis le mot clair.",
+        answerHash: 'c307092200be8d7b556fd640e62df52d6610c5ea63e7273e21f6c210c48fddb4',
+        collectedWord: 'DEPART',
         hints: [
-          'Le mot complète : Triz ___ le secret.',
-          'C’est un verbe qui signifie protéger.',
-          'Réponse attendue : GARDE.'
+          "Q décalé de 13 → D ; R → E ; …",
+          "Le mot a 6 lettres et désigne l'origine du parcours.",
+          'Réponse attendue : DEPART.'
         ]
       }
     },
     {
       id: 'ancienne-ecole-garcons',
       order: 3,
-      name: 'Ancienne école de garçons',
+      name: "L'Ancienne école de garçons",
       plusCode: '7G3Q+2G9',
       point: { lat: 45.25255, lng: 2.53885 },
       radiusMeters: 30,
-      unlockCodeHash: '2f1d593cd98cb5bf81eb9d880221122342784ac5fb7f41f2b137006bafc92e39',
-      icon: '✏️',
-      visualTag: 'École & altitude',
+      unlockCodeHash: 'fb4a379d44cab4220bc5596ffa1f8eb9b169ba098d2c98b20d110881c92b9299',
+      icon: '🏫',
+      visualTag: 'École & estive · GENTIANE',
       image: '/places/ancienne-ecole-garcons.webp',
-      imageAlt: 'Ancienne école de garçons de Trizac',
+      imageAlt: "Ancienne école de garçons de Trizac",
       blurDataURL: lqip('7a6a4a', 'd9cba8'),
       lore:
-        'Troisième sceau : la leçon. Le vieux village devient une salle de classe à ciel ouvert.',
+        "Troisième étape : la leçon. L'ancienne école devient une salle de classe à ciel ouvert.",
       localFact:
-        'La commune indique que le bourg est en moyenne à 960 m d’altitude ; la page d’accueil communale présente Trizac comme niché à 965 m.',
+        "Dans la boîte tu trouveras une pierre peinte motif GENTIANE (la grande fleur jaune des estives) : note la valeur peinte dessus pour l'équation finale.",
       fieldMission:
-        'Retrouve l’altitude affichée ou utilise la valeur du panneau/mairie. Le code de démonstration est 965.',
+        "Passe par « Le Garage » puis descends la rue de l'Estive avant de rejoindre la rue des arcades. Sur les murs de la rue de l'Estive, le code à 4 chiffres est encadré par les lettres RF.",
       riddle: {
-        type: 'alphabet',
-        title: 'La dictée des rangs',
+        type: 'rot13',
+        title: "Le mot de l'école",
         prompt:
-          'Convertis les rangs 12 · 5 en lettres. Ignore les espaces et saisis le mot obtenu.',
-        answerHash: '4c85226bf4430ba6d64181ba5423e872465d0b4632eddc92d7656b3485921545',
-        collectedWord: 'LE',
+          "Mot chiffré trouvé dans la boîte : GBA CBVAG. Déchiffre-le en ROT13 (deux mots) et saisis le résultat.",
+        answerHash: '90121ba2fe1aed2f86084584728be3d007b339c203cba21f4c335afa4e37e2d1',
+        collectedWord: 'TON POINT',
         hints: [
-          'A = 1, B = 2, C = 3…',
-          '12 donne L, 5 donne E.',
-          'Réponse attendue : LE.'
+          'G → T ; B → O ; N → A ; …',
+          "L'expression complète une phrase : « … de départ ».",
+          'Réponse attendue : TON POINT.'
         ]
       }
     },
@@ -133,137 +141,150 @@ export const TRIZAC_TRAIL: TrailConfig = {
       plusCode: '7G2R+45C',
       point: { lat: 45.25032, lng: 2.54046 },
       radiusMeters: 30,
-      unlockCodeHash: '5d4f86005dc86150678e655ed8ba018c21345d32594024d3118ab6f3c0a40389',
-      icon: '🐂',
-      visualTag: 'Estives & Salers',
+      unlockCodeHash: '165940940a02a187e4463ff467090930038c5af8fc26107bf301e714f599a1da',
+      icon: '🐄',
+      visualTag: 'Foirail · VACHE',
       image: '/places/foirail.webp',
       imageAlt: 'Foirail de Trizac et estives environnantes',
       blurDataURL: lqip('4e6f37', 'b08a5a'),
       lore:
-        'Quatrième sceau : les bêtes rouges. Ici, l’enquête bascule vers les estives, les troupeaux et les foires rurales.',
+        "Quatrième étape : les bêtes rouges. Ici, on parlait Salers, Aubrac et marchés d'estive.",
       localFact:
-        'Le plateau de Trizac est décrit comme un paysage d’estives avec burons, murs de pierre sèche et troupeaux de Salers et d’Aubrac de mai à octobre.',
+        "Dans la boîte tu trouveras une pierre peinte motif VACHE : note la valeur peinte dessus pour l'équation finale (elle pèse lourd dans le calcul).",
       fieldMission:
-        'Cherche autour du foirail les signes de l’élevage. Le code de démonstration est SALERS.',
+        "Monte tout en haut du foirail (les 3 arbres, l'ancien abreuvoir), puis continue quelques mètres vers la route des montagnes jusqu'à l'intersection. Le code à 4 chiffres se lit sur les panneaux : Valette précède Collandre.",
       riddle: {
-        type: 'observation',
-        title: 'Le marché des murmures',
+        type: 'rot13',
+        title: 'Le mot du foirail',
         prompt:
-          'Le foirail te donne un mot : ce que tout enquêteur cherche à percer. Saisis ce mot.',
-        answerHash: '0917b13a9091915d54b6336f45909539cce452b3661b21f386418a257883b30a',
-        collectedWord: 'SECRET',
+          "Mot chiffré trouvé dans la boîte : QREEVRER. Déchiffre-le en ROT13 et saisis le mot clair.",
+        answerHash: '30e0cd8b0de31d87d7a02053772af18d9b5b1e7132057f5bf8679f23877c43ee',
+        collectedWord: 'DERRIERE',
         hints: [
-          'C’est ce que Triz cache depuis le début.',
-          'Le mot commence par S.',
-          'Réponse attendue : SECRET.'
+          'Q → D ; R → E ; …',
+          "Le mot indique une position (opposé de « devant »).",
+          'Réponse attendue : DERRIERE.'
         ]
       }
     },
     {
       id: 'route-des-montagnes',
       order: 5,
-      name: 'Route des Montagnes',
+      name: 'La Route des Montagnes',
       plusCode: '6HV3+F94',
       point: { lat: 45.24363, lng: 2.55346 },
       radiusMeters: 35,
-      unlockCodeHash: '77f2e4b374a0fc33e9372bef052e90c6a14c1910d04213fb401aa14973f92fbc',
+      unlockCodeHash: 'def76dbc0fbda59d0f25cca46cc3e7edca6d5a37179cf795327ff05ede3ff4a4',
+      // Option d'aide : décoder le Morse sans légende sous la main est ardu.
+      // Le joueur peut révéler le code, mais paie 100 pts (la boîte tombe à son
+      // score plancher, 20 pts).
+      cadenasReveal: { penalty: 100, code: '5398' },
       icon: '🌋',
-      visualTag: 'Volcans du Cantal',
+      visualTag: 'Volcans · VOLCAN',
       image: '/places/route-des-montagnes.webp',
       imageAlt: 'Reliefs volcaniques du Cantal vers le Puy Mary',
       blurDataURL: lqip('3a3530', '8a93a0'),
       lore:
-        'Cinquième sceau : la montagne. Les reliefs autour de Trizac rappellent que l’enquête se déroule sur les terres volcaniques du Cantal.',
+        "Cinquième étape : la montagne. Triz t'emmène sur les contreforts volcaniques du Cantal.",
       localFact:
-        'Destination Haut Cantal présente le territoire comme bordé par le Puy Mary, classé Grand Site de France et emblématique des monts du Cantal.',
+        "Dans la boîte tu trouveras une pierre peinte motif VOLCAN (les monts du Cantal ne sont jamais loin) : note la valeur peinte dessus pour l'équation finale.",
       fieldMission:
-        'Oriente-toi vers les hauteurs. Le code de démonstration est PUY MARY.',
+        "Énigme spéciale : la boîte porte une légende en code Morse (correspondance chiffres ↔ Morse). Décode les 4 groupes Morse imprimés pour obtenir le code à 4 chiffres.",
       riddle: {
-        type: 'morse',
-        title: 'Signal depuis le Puy Mary',
+        type: 'rot13',
+        title: 'Le mot de la montagne',
         prompt:
-          'Décode le message Morse -.. . ... puis saisis le mot trouvé.',
-        answerHash: 'd9c686f738d715d873f7d8f9d245b1f10c7869564cf8440205b4c7a343339159',
-        collectedWord: 'DES',
+          "Mot chiffré trouvé dans la boîte : ERGBHEAR. Déchiffre-le en ROT13 et saisis le mot clair.",
+        answerHash: 'fce73e47debe89cd477dfc1e38496c9a3780296c683517803fff492eec85ac65',
+        collectedWord: 'RETOURNE',
         hints: [
-          'Chaque groupe Morse correspond à une lettre.',
-          '-.. = D, . = E, ... = S.',
-          'Réponse attendue : DES.'
+          'E → R ; R → E ; G → T ; …',
+          "Verbe à l'impératif, 8 lettres : ce que la phrase finale te demande de faire.",
+          'Réponse attendue : RETOURNE.'
         ]
       }
     },
     {
       id: 'chemin-du-calvaire',
       order: 6,
-      name: 'Chemin du Calvaire',
+      name: 'Le Chemin du Calvaire',
       plusCode: '6GVP+QG7',
       point: { lat: 45.24442, lng: 2.53631 },
       radiusMeters: 35,
-      unlockCodeHash: 'b00353671fe7a6c66f0ffbb865f192c586a8784701b2ce5ecf0838cd7f0ede0b',
+      unlockCodeHash: '1d2db6db4635c05a0902d6f8cb10be58a924c34dee511ee6fa1b2d819eac3c02',
       icon: '🧭',
-      visualTag: 'Mémoire rurale',
+      visualTag: 'Mémoire & sentier · FROMAGE',
       image: '/places/chemin-du-calvaire.webp',
       imageAlt: 'Chemin du Calvaire et chapelles autour de Trizac',
       blurDataURL: lqip('55584a', 'aab0a0'),
       lore:
-        'Sixième sceau : la mémoire. Le chemin relie les traces spirituelles et rurales qui entourent le bourg.',
+        "Sixième étape : la mémoire. Le sentier relie les traces spirituelles et rurales autour du bourg.",
       localFact:
-        'Des itinéraires de randonnée autour de Trizac mettent en avant l’église Saint-Beauzire et les chapelles de Lieuchy et de la Chassagne.',
+        "Dans la boîte tu trouveras une pierre peinte motif FROMAGE (Cantal, Salers, Bleu d'Auvergne : choisis ton camp) : note la valeur peinte dessus pour l'équation finale.",
       fieldMission:
-        'Pense au thème des trois édifices religieux. Le code de démonstration est 3 EGLISES.',
+        "Depuis la boîte 5, à l'intersection prends à droite et redescends par « Chavaroche » jusqu'à la route de Mauriac. Traverse, prends le chemin en face. Énigme spéciale du cadenas : « Le CODE est C0DE quand chaque lettre numérotée est à sa place dans l'alphabet — attention à l'intrus ! »",
       riddle: {
-        type: 'substitution',
-        title: 'La clé des estives',
+        type: 'rot13',
+        title: 'Le mot du calvaire',
         prompt:
-          'Avec la clé 5=E, 19=S, 20=T, 9=I, 22=V, 5=E, 19=S, transforme 5-19-20-9-22-5-19.',
-        answerHash: '998dd6200482477752b75332827494bde84583726c5defbfe1e540014bccb821',
-        collectedWord: 'ESTIVES',
+          "Mot chiffré trouvé dans la boîte : PBHIRAG. Déchiffre-le en ROT13 et saisis le mot clair.",
+        answerHash: '239dad7f159bc1aec8e2d7c5aaf9bbfe0716329a4b7b0fa39a6b582aebb19295',
+        collectedWord: 'COUVENT',
         hints: [
-          'Utilise chaque nombre comme rang de lettre.',
-          'Le mot désigne les pâturages d’altitude.',
-          'Réponse attendue : ESTIVES.'
+          'P → C ; B → O ; H → U ; …',
+          'Le mot désigne un édifice religieux, 7 lettres.',
+          'Réponse attendue : COUVENT.'
         ]
       }
     },
     {
       id: 'plan-eau-pioulat',
       order: 7,
-      name: "Plan d’Eau du Pioulat",
+      name: "Le Plan d'Eau du Pioulat",
       plusCode: '6GWP+XFM',
       point: { lat: 45.24745, lng: 2.53616 },
       radiusMeters: 35,
-      unlockCodeHash: 'fbe78fe9089bb8899502ccb02d4405d740e9f94c8d9e1d51b3013920c6ff1746',
+      unlockCodeHash: '6b5f40c09215713a1fa83ea2de2adcae17e605b8958a2d7379e15b561687ee8f',
+      // Option d'aide : la substitution × produit (PIOULAT → 8×5×4×3×1×4×1)
+      // demande de retrouver le nom du lieu puis d'appliquer la table de
+      // lettres présente sur la boîte. Coûteux mentalement → reveal payant.
+      cadenasReveal: { penalty: 100, code: '1920' },
       icon: '💧',
-      visualTag: 'Eau & détente',
+      visualTag: 'Étang & ciel · MILAN',
       image: '/places/plan-eau-pioulat.webp',
-      imageAlt: 'Plan d’eau du Pioulat au cœur de Trizac',
+      imageAlt: "Plan d'eau du Pioulat au cœur de Trizac",
       blurDataURL: lqip('2f6f6a', '9ecbd0'),
       lore:
-        'Septième sceau : l’eau. Triz termine sa boucle au Pioulat, là où le village se reflète dans l’étang.',
+        "Septième étape : l'eau. Le Pioulat reflète le village et clôt la boucle.",
       localFact:
-        'Le Plan d’Eau du Pioulat est situé au cœur du village, alimenté par le ruisseau de Civier ; la baignade y est autorisée mais non surveillée et la pêche y est possible.',
+        "Dans la boîte tu trouveras une pierre peinte motif MILAN (l'oiseau qui plane au-dessus des étangs) : note la valeur peinte dessus pour l'équation finale.",
       fieldMission:
-        'Repère le nom du ruisseau qui alimente le plan d’eau. Le code de démonstration est CIVIER.',
+        "Énigme du cadenas : trouve le nom du plan d'eau (PIOULAT), puis multiplie la valeur de chaque lettre selon la table fournie sur la boîte. Le produit est ton code à 4 chiffres.",
       riddle: {
-        type: 'image',
-        title: 'La pierre du Pioulat',
+        type: 'rot13',
+        title: "Le mot de l'eau",
         prompt:
-          'La dernière pierre peinte montre l’eau du village. Saisis les deux mots qui terminent la phrase finale.',
-        answerHash: '46c14f81e9701ee50d798793c31776ac9e3f480fc4da050606b5e94d980a72aa',
-        collectedWord: 'DU PIOULAT',
+          "Mot chiffré trouvé dans la boîte : CNAARNH. Déchiffre-le en ROT13 et saisis le mot clair.",
+        answerHash: '6f752cb72ac84a592557d44dcb45ae54e530837c22a0f9e591458118043c7df0',
+        collectedWord: 'PANNEAU',
         hints: [
-          'Le lieu complet est le Plan d’Eau du Pioulat.',
-          'Il manque “du …”.',
-          'Réponse attendue : DU PIOULAT.'
+          'C → P ; N → A ; …',
+          "Le mot désigne ce qu'on lit au bord d'une route, 7 lettres.",
+          'Réponse attendue : PANNEAU.'
         ]
       }
     }
   ],
   final: {
-    phraseAnswerHash: 'faf980559b1a425dfc8666bfafdafa384c5492b26b3480e1ad800d8a0810c0c8',
-    codeMystereHash: '73475cb40a568e8da8a045ced110137e159f890ac4da883b6b17dc651b3a8049',
+    phraseAnswerHash: '0378ef9b3b74ff89581ed4ccc0242438ab9b6827774889c5a22c2ce7544b1115',
+    codeMystereHash: '158a323a7ba44870f23d96f1516dd70aa48e9a72db4ebb026b0a89e212a208ab',
     equationLabel: '(Milan × Fromage) / Cascade + Vache + (Puy Mary × Volcan) + Gentiane',
+    // Mots de liaison + ponctuation entre les 7 fragments à placer.
+    // Structure : c[0] + slot1 + c[1] + slot2 + ... + slot7 + c[7].
+    //   slot1 = RETOURNE, slot2 = TON POINT, slot3 = DEPART,
+    //   slot4 = DERNIERE BOITE, slot5 = COUVENT, slot6 = DERRIERE, slot7 = PANNEAU.
+    phraseConnectors: ['', ' à ', ' de ', '. La ', ' est au ', '. ', ' le ', ' !'],
     story:
-      'Quand les sept fragments sont réunis, Triz révèle que le vrai trésor est le lien entre le bourg, les estives, la pierre et l’eau.'
+      "Quand les 7 mots sont déchiffrés, la phrase finale révèle l'emplacement de la 8e boîte. L'équation des pierres donne son code. À l'intérieur t'attend le secret de Triz."
   }
 };

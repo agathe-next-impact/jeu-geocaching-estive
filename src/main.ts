@@ -4,7 +4,7 @@ import { TRIZAC_TRAIL } from './data/trizac';
 import { bearingDegrees, distanceMeters, formatDistance, getBrowserPosition } from './lib/geo';
 import { matchesHash, normalizeInput } from './lib/hash';
 import { alphabetRanks, decodeMorse, rot13 } from './lib/riddleTools';
-import { allBoxesSolved, collectedPhrase, computeScore, elapsedMinutes } from './lib/score';
+import { DECODER_PENALTY, allBoxesSolved, collectedFragments, collectedPhrase, computeScore, elapsedMinutes } from './lib/score';
 import { computeBadges, computeRank, solvedCount } from './lib/achievements';
 import { clearState, loadState, saveState } from './lib/storage';
 import { initPwaInstall } from './lib/pwaInstall';
@@ -28,7 +28,7 @@ let toastTimer: number | undefined;
 const prevRevealByBox = new Map<string, number>();
 
 // Navigation mobile : un seul écran à la fois, piloté par le menu footer.
-type AppView = 'carte' | 'boites' | 'fiche' | 'progression';
+type AppView = 'carte' | 'boites' | 'carnet' | 'fiche' | 'progression';
 let activeView: AppView = 'carte';
 // Centre/zoom de la carte mémorisés pour survivre aux re-renders.
 let lastMapView: { center: [number, number]; zoom: number } | undefined;
@@ -174,6 +174,9 @@ async function submitUnlockCode(event: SubmitEvent, box: TrailBox): Promise<void
   if (await matchesHash(value, box.unlockCodeHash)) {
     progress.unlocked = true;
     progress.unlockedAt = progress.unlockedAt ?? nowIso();
+    // Le code en clair n'est plus stocké que dans le carnet du joueur (côté local).
+    progress.notes.cadenasCode = value.trim();
+    activeFicheStepByBox.set(box.id, 2);
     setMessage('Boîte ouverte. À toi de résoudre l’énigme !', 'ok');
     pendingFx = { boxId: box.id, kind: 'correct' };
   } else {
@@ -196,39 +199,96 @@ async function submitRiddleAnswer(event: SubmitEvent, box: TrailBox): Promise<vo
   if (await matchesHash(value, box.riddle.answerHash)) {
     progress.solved = true;
     progress.solvedAt = progress.solvedAt ?? nowIso();
+    activeFicheStepByBox.set(box.id, 3);
     setMessage(`Énigme validée. Mot ajouté au carnet : ${box.riddle.collectedWord}.`, 'ok');
     pendingFx = { boxId: box.id, kind: 'correct' };
   } else {
-    setMessage('Réponse incorrecte. Tu peux utiliser un indice si tu es bloqué.', 'danger');
+    setMessage('Réponse incorrecte. Réessaie ou utilise le décrypteur (perte de points).', 'danger');
     pendingFx = { boxId: box.id, kind: 'wrong' };
   }
 
   persistAndRender();
 }
 
-function revealHint(box: TrailBox): void {
-  const progress = state.boxes[box.id];
-  if (progress.hintsUsed < box.riddle.hints.length) {
-    progress.hintsUsed += 1;
-    setMessage('Indice débloqué. Il sera pris en compte dans le score.', 'info');
-    persistAndRender();
-  }
+/**
+ * Branche un check d'auto-validation : à chaque frappe (debouncée 220 ms),
+ * la valeur courante est passée au callback. Le callback hashera lui-même
+ * pour décider si une action est nécessaire.
+ */
+function bindAutoCheck<T extends HTMLInputElement | HTMLTextAreaElement>(
+  el: T,
+  check: (value: string) => Promise<void> | void
+): void {
+  let timer: number | undefined;
+  el.addEventListener('input', () => {
+    if (timer) window.clearTimeout(timer);
+    const snapshot = el.value;
+    timer = window.setTimeout(() => {
+      void check(snapshot);
+    }, 220);
+  });
 }
 
-async function submitFinalPhrase(event: SubmitEvent): Promise<void> {
-  event.preventDefault();
-  const form = event.currentTarget as HTMLFormElement;
-  const input = form.elements.namedItem('final-phrase') as HTMLInputElement | null;
-  const value = input?.value ?? '';
+async function tryAutoUnlock(box: TrailBox, value: string): Promise<void> {
+  const progress = state.boxes[box.id];
+  if (progress.unlocked) return;
+  if (!value.trim()) return;
+  if (!(await matchesHash(value, box.unlockCodeHash))) return;
+  progress.unlocked = true;
+  progress.unlockAttempts += 1;
+  progress.unlockedAt = progress.unlockedAt ?? nowIso();
+  progress.notes.cadenasCode = value.trim();
+  activeFicheStepByBox.set(box.id, 2);
+  setMessage('Bon code ! Boîte ouverte automatiquement.', 'ok');
+  pendingFx = { boxId: box.id, kind: 'correct' };
+  persistAndRender();
+}
 
-  state.final.phraseAttempts += 1;
-  if (await matchesHash(value, TRIZAC_TRAIL.final.phraseAnswerHash)) {
-    state.final.phraseSolved = true;
-    setMessage('Phrase finale validée.', 'ok');
-  } else {
-    setMessage('La phrase finale n’est pas encore correcte.', 'danger');
-  }
+async function tryAutoSolve(box: TrailBox, value: string): Promise<void> {
+  const progress = state.boxes[box.id];
+  if (progress.solved || !progress.unlocked) return;
+  if (!value.trim()) return;
+  if (!(await matchesHash(value, box.riddle.answerHash))) return;
+  progress.solved = true;
+  progress.answerAttempts += 1;
+  progress.solvedAt = progress.solvedAt ?? nowIso();
+  activeFicheStepByBox.set(box.id, 3);
+  setMessage(`Bonne réponse ! Mot ajouté au carnet : ${box.riddle.collectedWord}.`, 'ok');
+  pendingFx = { boxId: box.id, kind: 'correct' };
+  persistAndRender();
+}
 
+function revealDecoder(box: TrailBox): void {
+  const progress = state.boxes[box.id];
+  if (progress.decoderUsed) return;
+  const confirmed = window.confirm(
+    `Utiliser le décrypteur ROT13 te fera perdre ${DECODER_PENALTY} points sur cette boîte. Continuer ?`
+  );
+  if (!confirmed) return;
+  progress.decoderUsed = true;
+  setMessage(`Décrypteur activé : −${DECODER_PENALTY} pts sur cette boîte.`, 'info');
+  persistAndRender();
+}
+
+function revealCadenas(box: TrailBox): void {
+  if (!box.cadenasReveal) return;
+  const progress = state.boxes[box.id];
+  if (progress.unlocked) return;
+  const confirmed = window.confirm(
+    `Voir le code du cadenas te fera perdre ${box.cadenasReveal.penalty} points sur cette boîte. Continuer ?`
+  );
+  if (!confirmed) return;
+  progress.cadenasRevealed = true;
+  progress.unlocked = true;
+  progress.unlockAttempts += 1;
+  progress.unlockedAt = progress.unlockedAt ?? nowIso();
+  progress.notes.cadenasCode = box.cadenasReveal.code;
+  activeFicheStepByBox.set(box.id, 2);
+  setMessage(
+    `Code révélé : ${box.cadenasReveal.code}. Boîte ouverte (−${box.cadenasReveal.penalty} pts).`,
+    'info'
+  );
+  pendingFx = { boxId: box.id, kind: 'correct' };
   persistAndRender();
 }
 
@@ -347,6 +407,7 @@ function renderGame(): void {
   let view = '';
   if (activeView === 'carte') view = renderMapView(active, distance, bearing);
   else if (activeView === 'boites') view = renderBoxesView();
+  else if (activeView === 'carnet') view = renderCarnetView();
   else if (activeView === 'fiche') view = renderActiveBox(active, distance, bearing);
   else view = renderProgressionView();
 
@@ -364,6 +425,7 @@ function renderTabBar(): string {
     { id: 'carte', icon: '🗺️', label: 'Carte' },
     { id: 'boites', icon: '📍', label: 'Boîtes', badge: `${solved}/${TRIZAC_TRAIL.boxes.length}` },
     { id: 'fiche', icon: '🔎', label: 'Indice' },
+    { id: 'carnet', icon: '📓', label: 'Carnet' },
     { id: 'progression', icon: '🏅', label: 'Progrès' }
   ];
   return `
@@ -420,6 +482,7 @@ function renderBoxesView(): string {
 
 function renderProgressionView(): string {
   const score = computeScore(state);
+  const decoderUsedCount = TRIZAC_TRAIL.boxes.filter((box) => state.boxes[box.id]?.decoderUsed).length;
   return `
     <header class="view-head"><h2>Progression</h2></header>
     <section class="card">
@@ -427,16 +490,12 @@ function renderProgressionView(): string {
       <div class="progress-grid">
         <div class="metric"><span>Temps</span><strong>${elapsedMinutes(state) ?? 0}′</strong></div>
         <div class="metric"><span>Score</span><strong>${score.total}</strong></div>
-        <div class="metric"><span>Indices</span><strong>${totalHintsUsed()}</strong></div>
+        <div class="metric"><span>Décrypteurs</span><strong>${decoderUsedCount}</strong></div>
       </div>
     </section>
     ${renderFinalPanel()}
     ${renderScorePanel()}
   `;
-}
-
-function totalHintsUsed(): number {
-  return TRIZAC_TRAIL.boxes.reduce((sum, box) => sum + (state.boxes[box.id]?.hintsUsed ?? 0), 0);
 }
 
 function renderToast(): string {
@@ -563,95 +622,203 @@ function renderPlaceReveal(box: TrailBox, distance?: number): string {
   `;
 }
 
-function renderObjectiveSteps(box: TrailBox): string {
+/** Étape active de la fiche d'une boîte (ephemeral, par session). */
+type FicheStep = 1 | 2 | 3;
+const activeFicheStepByBox = new Map<string, FicheStep>();
+
+/**
+ * Cherche la prochaine boîte non terminée (selon l'ordre du parcours) à partir
+ * de la boîte courante. « Terminée » = énigme résolue ET valeur de pierre notée.
+ * Renvoie undefined si toutes les boîtes sont complètes (→ on bascule vers le
+ * panneau final dans Progrès).
+ */
+function findNextUnfinishedBox(currentBox: TrailBox): TrailBox | undefined {
+  const ordered = [...TRIZAC_TRAIL.boxes].sort((a, b) => a.order - b.order);
+  const startIdx = ordered.findIndex((b) => b.id === currentBox.id);
+  for (let offset = 1; offset <= ordered.length; offset++) {
+    const candidate = ordered[(startIdx + offset) % ordered.length];
+    const np = state.boxes[candidate.id];
+    const fullyDone = np.solved && np.notes.stoneValue.trim() !== '';
+    if (!fullyDone) return candidate;
+  }
+  return undefined;
+}
+
+function defaultFicheStep(box: TrailBox): FicheStep {
+  const p = state.boxes[box.id];
+  if (!p.unlocked) return 1;
+  if (!p.solved) return 2;
+  return 3;
+}
+
+function currentFicheStep(box: TrailBox): FicheStep {
+  const requested = activeFicheStepByBox.get(box.id) ?? defaultFicheStep(box);
   const progress = state.boxes[box.id];
-  const stage = progress?.solved ? 3 : progress?.unlocked ? 2 : 1;
-  const steps = [
-    { n: 1, label: 'Observe' },
-    { n: 2, label: 'Décode' },
-    { n: 3, label: 'Valide' }
-  ];
-  return `
-    <ol class="objective" aria-label="Étapes de la boîte">
-      ${steps
-        .map((step) => {
-          const status = step.n < stage ? 'done' : step.n === stage ? 'current' : 'todo';
-          return `<li class="obj-step ${status}"><span class="obj-num">${status === 'done' ? '✓' : step.n}</span>${step.label}</li>`;
-        })
-        .join('')}
-    </ol>
-  `;
+  // Filet de sécurité : si l'étape mémorisée est verrouillée (cadenas pas
+  // ouvert, énigme pas résolue), on retombe sur l'étape la plus haute accessible.
+  if (requested === 3 && !progress.solved) return progress.unlocked ? 2 : 1;
+  if (requested === 2 && !progress.unlocked) return 1;
+  return requested;
+}
+
+function ficheStepStatus(box: TrailBox, step: FicheStep): 'done' | 'current' | 'todo' {
+  const p = state.boxes[box.id];
+  const active = currentFicheStep(box);
+  const isDone =
+    (step === 1 && p.unlocked) ||
+    (step === 2 && p.solved) ||
+    (step === 3 && Number.isFinite(Number(p.notes.stoneValue)) && p.notes.stoneValue.trim() !== '');
+  if (isDone) return 'done';
+  if (step === active) return 'current';
+  return 'todo';
 }
 
 function renderActiveBox(box: TrailBox, distance?: number, bearing?: number): string {
-  const progress = state.boxes[box.id];
-  const openAllowed = canOpenBox(box);
-  const hintHtml = box.riddle.hints
-    .slice(0, progress.hintsUsed)
-    .map((hint, index) => `<div class="notice">Indice ${index + 1} : ${hint}</div>`)
-    .join('');
+  const step = currentFicheStep(box);
+  const stepContent =
+    step === 1 ? renderFicheStep1(box) : step === 2 ? renderFicheStep2(box) : renderFicheStep3(box);
 
   return `
     <section class="card" data-active-box-card="${box.id}">
       ${renderPlaceReveal(box, distance)}
       <p class="badge">Boîte ${box.order} · ${box.plusCode ?? 'coordonnées terrain'}</p>
       <h2>${box.icon ?? '📍'} ${box.name}</h2>
-      ${renderObjectiveSteps(box)}
-      ${box.lore ? `<p class="box-lore">${box.lore}</p>` : ''}
-      <div class="fact-card">
-        ${box.localFact ? `<p><strong>À savoir :</strong> ${box.localFact}</p>` : ''}
-        ${box.fieldMission ? `<p><strong>Mission terrain :</strong> ${box.fieldMission}</p>` : ''}
-      </div>
       <p class="small">
         Distance : <strong>${formatDistance(distance)}</strong>
         ${bearing !== undefined ? ` · Cap : <strong>${bearing}°</strong>` : ''}
         · Rayon : ${box.radiusMeters} m
       </p>
-      ${!openAllowed && !progress.unlocked ? '<div class="notice">Approche-toi de la boîte pour pouvoir saisir son code.</div>' : ''}
-      ${!progress.unlocked ? renderUnlockForm(box, openAllowed) : renderRiddleForm(box)}
+      ${renderFicheStepTabs(box)}
+      <div class="fiche-step">${stepContent}</div>
       <div class="footer-actions">
-        <button class="btn" data-action="hint" data-hint-box="${box.id}" ${progress.hintsUsed >= box.riddle.hints.length || !progress.unlocked ? 'disabled' : ''}>💡 Indice (${progress.hintsUsed}/${box.riddle.hints.length})</button>
         <button class="btn ghost" data-action="locate">📍 Ma position</button>
       </div>
-      <div style="display:grid;gap:.5rem;margin-top:.75rem;">${hintHtml}</div>
     </section>
   `;
 }
 
-function renderUnlockForm(box: TrailBox, openAllowed: boolean): string {
+function renderFicheStepTabs(box: TrailBox): string {
+  const labels: Record<FicheStep, string> = { 1: 'Code', 2: 'Énigme', 3: 'Pierre' };
+  const progress = state.boxes[box.id];
+  const lockedReason: Record<FicheStep, string | null> = {
+    1: null,
+    2: progress.unlocked ? null : 'Ouvre d’abord le cadenas (étape 1).',
+    3: progress.solved ? null : 'Résous d’abord l’énigme (étape 2).'
+  };
   return `
-    <form data-unlock-form="${box.id}" class="input-row">
-      <input name="unlock-code" inputmode="text" autocomplete="off" placeholder="Code de la boîte" aria-label="Code de la boîte ${box.name}" ${!openAllowed ? 'disabled' : ''} />
-      <button class="btn primary" type="submit" ${!openAllowed ? 'disabled' : ''}>Ouvrir</button>
-    </form>
+    <div class="fiche-steps" role="tablist" aria-label="Étapes de la boîte">
+      ${([1, 2, 3] as FicheStep[])
+        .map((n) => {
+          const status = ficheStepStatus(box, n);
+          const isCurrent = currentFicheStep(box) === n;
+          const locked = lockedReason[n];
+          const disabled = locked ? 'disabled aria-disabled="true"' : '';
+          const lockMark = locked ? '<span class="fiche-step-lock" aria-hidden="true">🔒</span>' : '';
+          return `
+            <button class="fiche-step-tab ${status} ${isCurrent ? 'active' : ''} ${locked ? 'locked' : ''}" role="tab" aria-selected="${isCurrent}" data-fiche-step="${n}" data-fiche-box="${box.id}" ${disabled} ${locked ? `title="${locked}"` : ''}>
+              <span class="fiche-step-num">${status === 'done' ? '✓' : n}</span>
+              <span class="fiche-step-label">${labels[n]}</span>
+              ${lockMark}
+            </button>
+          `;
+        })
+        .join('')}
+    </div>
   `;
 }
 
-function renderRiddleForm(box: TrailBox): string {
+/** Étape 1 : ouvrir le cadenas. Aucune mention d'énigme ROT13 ni de pierre. */
+function renderFicheStep1(box: TrailBox): string {
   const progress = state.boxes[box.id];
-
-  if (progress.solved) {
-    return `<div class="notice ok">Énigme résolue. Mot collecté : <span class="kbd" data-collected>${box.riddle.collectedWord}</span></div>`;
+  if (progress.unlocked) {
+    const revealedHint = progress.cadenasRevealed
+      ? ` <span class="small">(révélé via l’aide, −${box.cadenasReveal?.penalty ?? 0} pts)</span>`
+      : '';
+    return `
+      <div class="notice ok">Cadenas ouvert. Code noté dans ton carnet : <span class="kbd">${escapeText(progress.notes.cadenasCode || '••••')}</span>${revealedHint}.</div>
+      ${box.lore ? `<p class="box-lore">${box.lore}</p>` : ''}
+    `;
   }
-
   return `
-    <div>
-      <h3>${box.riddle.title}</h3>
-      <p>${box.riddle.prompt}</p>
-      ${renderHelperTool(box)}
-      <form data-riddle-form="${box.id}" class="input-row">
-        <input name="riddle-answer" inputmode="text" autocomplete="off" placeholder="Réponse" aria-label="Réponse de l’énigme" />
-        <button class="btn primary" type="submit">Valider</button>
-      </form>
+    <h3>Trouver le code du cadenas</h3>
+    ${box.fieldMission ? `<p>${box.fieldMission}</p>` : ''}
+    <form data-unlock-form="${box.id}" class="input-row">
+      <input name="unlock-code" inputmode="text" autocomplete="off" placeholder="Code à 4 chiffres" aria-label="Code de la boîte ${box.name}" />
+      <button class="btn primary" type="submit">Ouvrir</button>
+    </form>
+    <p class="small auto-validate-note">Le cadenas s’ouvre automatiquement dès que le bon code est saisi.</p>
+    ${renderCadenasRevealOption(box)}
+  `;
+}
+
+function renderCadenasRevealOption(box: TrailBox): string {
+  if (!box.cadenasReveal) return '';
+  return `
+    <div class="helper-tool helper-tool--gated">
+      <strong>Code trop dur ?</strong>
+      <p class="small">Tu peux demander à voir le code directement, mais cela coûte <strong>−${box.cadenasReveal.penalty} points</strong> sur cette boîte.</p>
+      <button class="btn ghost" data-action="reveal-cadenas" data-cadenas-box="${box.id}" type="button">🔓 Révéler le code (−${box.cadenasReveal.penalty} pts)</button>
     </div>
+  `;
+}
+
+/** Étape 2 : déchiffrer le mot ROT13. Aucune mention du code cadenas ni de la pierre. */
+function renderFicheStep2(box: TrailBox): string {
+  const progress = state.boxes[box.id];
+  if (!progress.unlocked) {
+    return `
+      <div class="notice">Cette étape se débloque après l’étape 1.</div>
+    `;
+  }
+  if (progress.solved) {
+    return `
+      <div class="notice ok">Énigme résolue. Mot collecté : <span class="kbd" data-collected>${box.riddle.collectedWord}</span></div>
+      <p class="small">Ce mot rejoint ton carnet et participera à la phrase finale.</p>
+    `;
+  }
+  return `
+    <h3>${box.riddle.title}</h3>
+    <p>${box.riddle.prompt}</p>
+    ${renderHelperTool(box)}
+    <form data-riddle-form="${box.id}" class="input-row">
+      <input name="riddle-answer" inputmode="text" autocomplete="off" placeholder="Réponse" aria-label="Réponse de l’énigme" />
+      <button class="btn primary" type="submit">Valider</button>
+    </form>
+    <p class="small auto-validate-note">L’énigme se valide automatiquement dès que la bonne réponse est saisie.</p>
+  `;
+}
+
+/** Étape 3 : noter le numéro de la pierre peinte. Aucune mention des autres. */
+function renderFicheStep3(box: TrailBox): string {
+  const progress = state.boxes[box.id];
+  const stoneName = box.visualTag?.split('·').pop()?.trim() ?? 'pierre';
+  const noted = progress.notes.stoneValue.trim() !== '';
+  return `
+    <h3>Pierre peinte : « ${stoneName} »</h3>
+    <p>Dans la boîte, repère la pierre peinte représentant <strong>${stoneName}</strong>. Un <strong>nombre</strong> y est inscrit : c’est lui qu’il faut noter dans ton carnet pour l’énigme finale.</p>
+    <form data-stone-form="${box.id}" class="input-row">
+      <input name="stone-value" type="number" inputmode="numeric" autocomplete="off" placeholder="Nombre inscrit sur la pierre" value="${escapeAttr(progress.notes.stoneValue)}" />
+      <button class="btn primary" type="submit">${noted ? 'Mettre à jour' : 'Enregistrer'}</button>
+    </form>
+    ${noted ? `<div class="notice ok">Valeur enregistrée dans le carnet : <strong>${escapeText(progress.notes.stoneValue)}</strong>.</div>` : ''}
   `;
 }
 
 function renderHelperTool(box: TrailBox): string {
   if (box.riddle.type === 'rot13') {
+    const progress = state.boxes[box.id];
+    if (!progress.decoderUsed) {
+      return `
+        <div class="helper-tool helper-tool--gated">
+          <strong>Décrypteur ROT13 disponible</strong>
+          <p class="small">Tu peux décoder le mot directement, mais cela coûte <strong>−${DECODER_PENALTY} points</strong> sur cette boîte. Essaie d’abord avec un papier et un stylo.</p>
+          <button class="btn ghost" data-action="reveal-decoder" data-decoder-box="${box.id}" type="button">🔓 Utiliser le décrypteur (−${DECODER_PENALTY} pts)</button>
+        </div>
+      `;
+    }
     return `
-      <div class="helper-tool">
-        <label>Outil ROT13</label>
+      <div class="helper-tool helper-tool--revealed">
+        <label>Outil ROT13 <span class="small">— déjà utilisé : −${DECODER_PENALTY} pts comptabilisés</span></label>
         <textarea data-tool="rot13-input" placeholder="Colle le texte chiffré ici"></textarea>
         <button class="btn" data-action="rot13" type="button">Déchiffrer</button>
         <output class="notice" data-tool="rot13-output">Le résultat apparaîtra ici.</output>
@@ -692,44 +859,489 @@ function renderHelperTool(box: TrailBox): string {
   return '';
 }
 
+/**
+ * Carnet de route : un espace persistant où le joueur consigne ce qu'il
+ * trouve dans chaque boîte (code du cadenas, valeur de la pierre peinte,
+ * brouillon libre). Les saisies sont auto-sauvegardées (debouncées) et
+ * réutilisées par le formulaire d'équation finale.
+ */
+function renderCarnetView(): string {
+  const sheets = TRIZAC_TRAIL.boxes
+    .map((box) => {
+      const progress = state.boxes[box.id];
+      const stoneName = box.visualTag?.split('·').pop()?.trim() ?? 'pierre';
+      const status = progress.solved ? 'résolue' : progress.unlocked ? 'ouverte' : 'à trouver';
+      const statusClass = progress.solved ? 'solved' : progress.unlocked ? 'unlocked' : 'locked';
+      const decipheredLine = progress.solved
+        ? `<div class="carnet-line carnet-line--found"><span>Mot déchiffré</span><strong>${box.riddle.collectedWord}</strong></div>`
+        : `<div class="carnet-line"><span>Mot déchiffré</span><em class="small">Résous l’énigme ROT13 pour le révéler.</em></div>`;
+      return `
+        <details class="carnet-sheet" ${progress.unlocked || progress.solved ? 'open' : ''}>
+          <summary>
+            <span class="carnet-sheet-num">${box.order}</span>
+            <span class="carnet-sheet-title">
+              <strong>${box.name}</strong>
+              <span class="state-chip ${statusClass}">${status}</span>
+            </span>
+            <span class="chev">›</span>
+          </summary>
+          <div class="carnet-body">
+            <label class="carnet-field">
+              <span>Code cadenas (4 chiffres)</span>
+              <input data-carnet-field="cadenasCode" data-carnet-box="${box.id}" inputmode="numeric" autocomplete="off" placeholder="ex. 0000" value="${escapeAttr(progress.notes.cadenasCode)}" />
+            </label>
+            ${decipheredLine}
+            <label class="carnet-field">
+              <span>Valeur de la pierre « ${stoneName} »</span>
+              <input data-carnet-field="stoneValue" data-carnet-box="${box.id}" type="number" inputmode="numeric" autocomplete="off" placeholder="valeur peinte sur la pierre" value="${escapeAttr(progress.notes.stoneValue)}" />
+            </label>
+            <label class="carnet-field">
+              <span>Notes libres</span>
+              <textarea data-carnet-field="freeText" data-carnet-box="${box.id}" rows="2" placeholder="croquis, hypothèses, observations…">${escapeText(progress.notes.freeText)}</textarea>
+            </label>
+          </div>
+        </details>
+      `;
+    })
+    .join('');
+
+  const fragments = collectedFragments(state);
+  const phrasePreview = fragments.length
+    ? fragments.map((fragment) => `<span>${fragment}</span>`).join(' · ')
+    : '<em class="small">Résous tes énigmes ROT13 pour rassembler les fragments.</em>';
+
+  const stoneTotal = TRIZAC_TRAIL.boxes.reduce((sum, box) => {
+    const raw = Number(state.boxes[box.id].notes.stoneValue);
+    return sum + (Number.isFinite(raw) ? raw : 0);
+  }, 0);
+
+  return `
+    <header class="view-head">
+      <h2>📓 Carnet de route</h2>
+      <p class="small">Note tes trouvailles boîte par boîte. Tes saisies sont sauvegardées sur ce téléphone et réutilisées pour l’équation finale.</p>
+    </header>
+    <section class="card">
+      <div class="carnet-sheets">${sheets}</div>
+    </section>
+    <section class="card">
+      <h3>🧩 Vers l’énigme finale</h3>
+      <div class="carnet-line"><span>Fragments collectés (ordre des boîtes)</span></div>
+      <p class="carnet-phrase-preview">${phrasePreview}</p>
+      <div class="carnet-line carnet-line--found">
+        <span>Somme des valeurs notées</span>
+        <strong data-carnet-stone-total>${stoneTotal}</strong>
+      </div>
+      <p class="small">L’équation finale combine ces valeurs selon la formule : ${TRIZAC_TRAIL.final.equationLabel}. Va dans l’onglet <strong>Progrès</strong> pour valider.</p>
+    </section>
+  `;
+}
+
+function escapeAttr(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function escapeText(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/** Met à jour une note du carnet et persiste l'état sans re-render complet. */
+function updateCarnetNote(boxId: string, field: keyof import('./types').BoxNotes, value: string): void {
+  const progress = state.boxes[boxId];
+  if (!progress) return;
+  progress.notes[field] = value;
+  saveState(state);
+  // Mise à jour live de la prévisualisation de la somme des pierres si visible.
+  if (field === 'stoneValue' && activeView === 'carnet') {
+    const total = TRIZAC_TRAIL.boxes.reduce((sum, box) => {
+      const raw = Number(state.boxes[box.id].notes.stoneValue);
+      return sum + (Number.isFinite(raw) ? raw : 0);
+    }, 0);
+    const totalEl = app.querySelector<HTMLElement>('[data-carnet-stone-total]');
+    if (totalEl) totalEl.textContent = String(total);
+  }
+}
+
 function renderFinalPanel(): string {
   if (!allBoxesSolved(state)) return '';
 
-  const words = collectedPhrase(state).split(' ').filter(Boolean);
-  const parchmentWords = words
-    .map((word, index) => `<span style="--i:${index}">${word}</span>`)
-    .join(' ');
   return `
     <section class="card final-card">
       <p class="badge">Final</p>
       <h2>Secret de Triz</h2>
       ${TRIZAC_TRAIL.final.story ? `<p class="box-lore">${TRIZAC_TRAIL.final.story}</p>` : ''}
-      <div class="parchment">
-        <span class="parchment-label">Fragments réunis</span>
-        <p class="parchment-words">${parchmentWords || '—'}</p>
-      </div>
-      <form data-final-phrase-form class="input-row">
-        <input name="final-phrase" placeholder="Phrase finale" ${state.final.phraseSolved ? 'disabled' : ''} />
-        <button class="btn primary" type="submit" ${state.final.phraseSolved ? 'disabled' : ''}>Valider</button>
-      </form>
-      <h3>CODE MYSTÈRE</h3>
+      <h3>Phrase finale</h3>
+      <p class="small">Les mots de liaison sont déjà en place. <strong>Choisis un fragment</strong> (chip), puis <strong>touche un emplacement</strong> pour le déposer. Touche un fragment déjà posé pour le reprendre.</p>
+      ${renderPhraseBoard()}
+      <h3>Code mystère de la 8e boîte</h3>
       <p class="small">${TRIZAC_TRAIL.final.equationLabel}</p>
+      <p class="small">Les valeurs viennent automatiquement de ton <strong>carnet</strong> (onglet 📓). Tu peux aussi les saisir ici directement.</p>
+      <div class="notice">⚠️ Le calcul est fait par l’app : <strong>cette validation ne rapporte aucun point</strong>. Pour scorer, concentre-toi sur la phrase finale. Le code reste indispensable pour ouvrir la 8e boîte et débloquer le bonus de temps.</div>
       <form data-mystery-code-form>
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;">
-          <input name="milan" type="number" inputmode="numeric" placeholder="Milan" />
-          <input name="fromage" type="number" inputmode="numeric" placeholder="Fromage" />
-          <input name="cascade" type="number" inputmode="numeric" placeholder="Cascade" />
-          <input name="vache" type="number" inputmode="numeric" placeholder="Vache" />
-          <input name="puyMary" type="number" inputmode="numeric" placeholder="Puy Mary" />
-          <input name="volcan" type="number" inputmode="numeric" placeholder="Volcan" />
-          <input name="gentiane" type="number" inputmode="numeric" placeholder="Gentiane" />
+          <input name="milan"    type="number" inputmode="numeric" placeholder="Milan (boîte 7)"     value="${escapeAttr(state.boxes['plan-eau-pioulat']?.notes.stoneValue ?? '')}" />
+          <input name="fromage"  type="number" inputmode="numeric" placeholder="Fromage (boîte 6)"   value="${escapeAttr(state.boxes['chemin-du-calvaire']?.notes.stoneValue ?? '')}" />
+          <input name="cascade"  type="number" inputmode="numeric" placeholder="Cascade (boîte 1)"   value="${escapeAttr(state.boxes['eglise-st-beauzire']?.notes.stoneValue ?? '')}" />
+          <input name="vache"    type="number" inputmode="numeric" placeholder="Vache (boîte 4)"     value="${escapeAttr(state.boxes['foirail']?.notes.stoneValue ?? '')}" />
+          <input name="puyMary"  type="number" inputmode="numeric" placeholder="Puy Mary (boîte 2)"  value="${escapeAttr(state.boxes['croix-de-bethleem']?.notes.stoneValue ?? '')}" />
+          <input name="volcan"   type="number" inputmode="numeric" placeholder="Volcan (boîte 5)"    value="${escapeAttr(state.boxes['route-des-montagnes']?.notes.stoneValue ?? '')}" />
+          <input name="gentiane" type="number" inputmode="numeric" placeholder="Gentiane (boîte 3)"  value="${escapeAttr(state.boxes['ancienne-ecole-garcons']?.notes.stoneValue ?? '')}" />
         </div>
         <div class="footer-actions">
-          <button class="btn primary" type="submit" ${state.final.codeSolved ? 'disabled' : ''}>Calculer et valider</button>
+          <button class="btn primary" type="submit" ${state.final.codeSolved ? 'disabled' : ''}>${state.final.codeSolved ? 'Code validé ✓' : 'Calculer et valider'}</button>
           ${state.final.lastComputedCode !== undefined ? `<span class="badge">Dernier calcul : ${state.final.lastComputedCode}</span>` : ''}
         </div>
       </form>
+      ${renderSecretReveal()}
     </section>
+  `;
+}
+
+/** Fragment actuellement sélectionné dans la palette (fallback clic/tap). */
+let selectedFragment: string | undefined;
+
+// === Pointer drag pour la phrase finale (mobile-first) =====================
+// On utilise Pointer Events (compatible touch et souris). Un seuil de 6 px
+// permet de distinguer tap (→ sélection fallback) et drag (→ ghost suivi).
+const PHRASE_DRAG_THRESHOLD = 6;
+interface PhraseDragContext {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  sourceType: 'palette' | 'slot';
+  sourceFragment: string;
+  sourceSlotIndex?: number;
+  sourceEl: HTMLElement;
+}
+let phraseDragStart: PhraseDragContext | undefined;
+let phraseDragGhost: HTMLElement | undefined;
+let phraseLastHoverSlot: HTMLElement | undefined;
+/** Si un drag vient de se terminer, on ignore le `click` synthétique qui suit. */
+let phraseDragSuppressClickUntil = 0;
+
+// Auto-scroll : si pendant un drag le doigt s'approche des bords haut/bas de
+// la zone visible, la page défile dans la direction concernée pour suivre.
+const PHRASE_AUTOSCROLL_EDGE = 90; // px, taille de la zone réactive
+const PHRASE_AUTOSCROLL_MAX_SPEED = 16; // px par frame
+let phraseAutoScrollRaf: number | undefined;
+let phraseLastPointerY = 0;
+let phraseLastPointerX = 0;
+
+function isPhraseDragSuppressedClick(): boolean {
+  return performance.now() < phraseDragSuppressClickUntil;
+}
+
+function setupPhraseDrag(): void {
+  app.addEventListener('pointerdown', onPhrasePointerDown);
+  // Move / up sur window pour que le drag reste fluide même si le doigt sort
+  // de l'élément source ou de la zone #app.
+  window.addEventListener('pointermove', onPhrasePointerMove, { passive: false });
+  window.addEventListener('pointerup', onPhrasePointerUp);
+  window.addEventListener('pointercancel', onPhrasePointerUp);
+}
+
+function onPhrasePointerDown(event: PointerEvent): void {
+  if (event.button !== undefined && event.button !== 0) return;
+  if (state.final.phraseSolved) return;
+  const target = event.target as HTMLElement;
+
+  const chip = target.closest<HTMLElement>('.phrase-chip');
+  if (chip && !chip.classList.contains('used')) {
+    const fragment = chip.dataset.fragment;
+    if (!fragment) return;
+    phraseDragStart = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      sourceType: 'palette',
+      sourceFragment: fragment,
+      sourceEl: chip
+    };
+    return;
+  }
+
+  const slot = target.closest<HTMLElement>('.phrase-slot.filled');
+  if (slot) {
+    const idx = Number(slot.dataset.slot);
+    if (!Number.isFinite(idx)) return;
+    const fragment = state.final.phraseSlots[idx];
+    if (!fragment) return;
+    phraseDragStart = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      sourceType: 'slot',
+      sourceFragment: fragment,
+      sourceSlotIndex: idx,
+      sourceEl: slot
+    };
+  }
+}
+
+function onPhrasePointerMove(event: PointerEvent): void {
+  if (!phraseDragStart || event.pointerId !== phraseDragStart.pointerId) return;
+
+  if (!phraseDragGhost) {
+    const dx = Math.abs(event.clientX - phraseDragStart.startX);
+    const dy = Math.abs(event.clientY - phraseDragStart.startY);
+    if (dx < PHRASE_DRAG_THRESHOLD && dy < PHRASE_DRAG_THRESHOLD) return;
+    phraseDragGhost = createPhraseDragGhost(phraseDragStart.sourceFragment);
+    phraseDragStart.sourceEl.classList.add('phrase-chip--dragging');
+    startPhraseAutoScroll();
+  }
+
+  // Empêche scroll natif / sélection texte pendant le drag (touch + souris).
+  // L'auto-scroll piloté par rAF prend le relais quand on s'approche des bords.
+  event.preventDefault();
+  phraseLastPointerX = event.clientX;
+  phraseLastPointerY = event.clientY;
+  phraseDragGhost.style.left = `${event.clientX}px`;
+  phraseDragGhost.style.top = `${event.clientY}px`;
+  updatePhraseDragHover(event.clientX, event.clientY);
+}
+
+function onPhrasePointerUp(event: PointerEvent): void {
+  if (!phraseDragStart || event.pointerId !== phraseDragStart.pointerId) return;
+  const ctx = phraseDragStart;
+  phraseDragStart = undefined;
+
+  // Pas de ghost → pointerdown suivi de pointerup sans mouvement : c'est un
+  // tap. On laisse le click handler standard prendre le relais.
+  if (!phraseDragGhost) return;
+
+  const under = document.elementFromPoint(event.clientX, event.clientY);
+  const slot = under?.closest<HTMLElement>('.phrase-slot');
+
+  phraseDragGhost.remove();
+  phraseDragGhost = undefined;
+  stopPhraseAutoScroll();
+  ctx.sourceEl.classList.remove('phrase-chip--dragging');
+  phraseLastHoverSlot?.classList.remove('phrase-slot--over');
+  phraseLastHoverSlot = undefined;
+  phraseDragSuppressClickUntil = performance.now() + 300;
+
+  if (slot) {
+    const idx = Number(slot.dataset.slot);
+    if (Number.isFinite(idx)) {
+      const slots = state.final.phraseSlots;
+      if (ctx.sourceType === 'slot' && ctx.sourceSlotIndex !== undefined) {
+        if (ctx.sourceSlotIndex === idx) {
+          render();
+          return;
+        }
+        slots[ctx.sourceSlotIndex] = '';
+      }
+      // Le slot cible était peut-être occupé : son contenu est remplacé
+      // (= revient implicitement dans la palette).
+      slots[idx] = ctx.sourceFragment;
+      selectedFragment = undefined;
+      saveState(state);
+      void tryValidatePhraseFromSlots();
+      if (!state.final.phraseSolved) render();
+      return;
+    }
+  }
+
+  // Largué hors de tout slot : si la source était un slot rempli, on remet
+  // le fragment dans la palette en vidant le slot d'origine.
+  if (ctx.sourceType === 'slot' && ctx.sourceSlotIndex !== undefined) {
+    state.final.phraseSlots[ctx.sourceSlotIndex] = '';
+    selectedFragment = undefined;
+    saveState(state);
+    render();
+  } else {
+    // Drag depuis la palette qui n'aboutit sur rien : on rafraîchit pour
+    // retirer l'état visuel `phrase-chip--dragging`.
+    render();
+  }
+}
+
+function createPhraseDragGhost(fragment: string): HTMLElement {
+  const ghost = document.createElement('span');
+  ghost.className = 'phrase-chip phrase-chip--ghost';
+  ghost.textContent = fragment;
+  document.body.appendChild(ghost);
+  return ghost;
+}
+
+/**
+ * Boucle requestAnimationFrame qui défile la page quand le doigt s'approche
+ * des bords haut/bas. Vitesse proportionnelle à la distance au bord. Tourne
+ * pendant tout le drag (même si le doigt reste statique près d'un bord, on
+ * continue à scroller).
+ */
+function startPhraseAutoScroll(): void {
+  if (phraseAutoScrollRaf !== undefined) return;
+  const tick = (): void => {
+    if (!phraseDragGhost) {
+      phraseAutoScrollRaf = undefined;
+      return;
+    }
+    const y = phraseLastPointerY;
+    const h = window.innerHeight;
+    let delta = 0;
+    if (y < PHRASE_AUTOSCROLL_EDGE) {
+      delta = -Math.ceil(((PHRASE_AUTOSCROLL_EDGE - y) / PHRASE_AUTOSCROLL_EDGE) * PHRASE_AUTOSCROLL_MAX_SPEED);
+    } else if (y > h - PHRASE_AUTOSCROLL_EDGE) {
+      delta = Math.ceil(((y - (h - PHRASE_AUTOSCROLL_EDGE)) / PHRASE_AUTOSCROLL_EDGE) * PHRASE_AUTOSCROLL_MAX_SPEED);
+    }
+    if (delta !== 0) {
+      // Scroll de la fenêtre, puis du conteneur main (la chrome PWA peut
+      // utiliser un scroll interne). On essaie les deux, le navigateur
+      // ignore les déplacements impossibles.
+      const prevWinY = window.scrollY;
+      window.scrollBy(0, delta);
+      if (window.scrollY === prevWinY) {
+        const mainEl = document.querySelector<HTMLElement>('.main');
+        if (mainEl) mainEl.scrollBy(0, delta);
+      }
+      // Après scroll, le slot survolé peut changer alors que le doigt
+      // n'a pas bougé : on relance la détection.
+      updatePhraseDragHover(phraseLastPointerX, phraseLastPointerY);
+    }
+    phraseAutoScrollRaf = requestAnimationFrame(tick);
+  };
+  phraseAutoScrollRaf = requestAnimationFrame(tick);
+}
+
+function stopPhraseAutoScroll(): void {
+  if (phraseAutoScrollRaf !== undefined) {
+    cancelAnimationFrame(phraseAutoScrollRaf);
+    phraseAutoScrollRaf = undefined;
+  }
+}
+
+function updatePhraseDragHover(x: number, y: number): void {
+  const under = document.elementFromPoint(x, y);
+  const slot = under?.closest<HTMLElement>('.phrase-slot');
+  if (phraseLastHoverSlot && phraseLastHoverSlot !== slot) {
+    phraseLastHoverSlot.classList.remove('phrase-slot--over');
+  }
+  if (slot) {
+    slot.classList.add('phrase-slot--over');
+    phraseLastHoverSlot = slot;
+  } else {
+    phraseLastHoverSlot = undefined;
+  }
+}
+
+const FINAL_PHRASE_PLAIN =
+  'RETOURNE à TON POINT de DEPART. La DERNIERE BOITE est au COUVENT. DERRIERE le PANNEAU !';
+
+function renderPhraseBoard(): string {
+  if (state.final.phraseSolved) {
+    return `
+      <div class="phrase-board phrase-board--done notice ok">
+        <strong>Phrase validée ✓</strong>
+        <p class="phrase-resolved">${FINAL_PHRASE_PLAIN}</p>
+      </div>
+    `;
+  }
+
+  const fragments = collectedFragments(state);
+  const slots = state.final.phraseSlots;
+  const connectors = TRIZAC_TRAIL.final.phraseConnectors ?? [];
+
+  const palette = fragments
+    .map((fragment) => {
+      const used = slots.includes(fragment);
+      const isSelected = selectedFragment === fragment && !used;
+      return `<button type="button" class="phrase-chip ${used ? 'used' : ''} ${isSelected ? 'selected' : ''}" data-fragment="${escapeAttr(fragment)}" ${used ? 'disabled aria-disabled="true"' : ''}>${escapeText(fragment)}</button>`;
+    })
+    .join('');
+
+  let phraseLine = '';
+  for (let i = 0; i < slots.length; i++) {
+    const connector = connectors[i] ?? ' ';
+    if (connector) phraseLine += `<span class="phrase-glue">${escapeText(connector)}</span>`;
+    const filled = slots[i];
+    phraseLine += filled
+      ? `<button type="button" class="phrase-slot filled" data-slot="${i}" aria-label="Emplacement ${i + 1}, contient ${escapeAttr(filled)}">${escapeText(filled)}</button>`
+      : `<button type="button" class="phrase-slot empty" data-slot="${i}" aria-label="Emplacement ${i + 1} vide">_____</button>`;
+  }
+  const tail = connectors[slots.length] ?? '';
+  if (tail) phraseLine += `<span class="phrase-glue">${escapeText(tail)}</span>`;
+
+  const allFilled = slots.every((s) => s.length > 0);
+  const helper = selectedFragment
+    ? `<p class="small">Fragment sélectionné : <strong>${escapeText(selectedFragment)}</strong>. Touche un emplacement pour le déposer.</p>`
+    : allFilled
+      ? '<p class="small">Tous les fragments sont placés. Si la phrase est correcte, elle se valide automatiquement.</p>'
+      : '<p class="small">Touche un fragment dans la palette pour le sélectionner.</p>';
+
+  return `
+    <div class="phrase-board">
+      <div class="phrase-palette" aria-label="Fragments à placer">${palette}</div>
+      <p class="phrase-line">${phraseLine}</p>
+      ${helper}
+      <div class="footer-actions">
+        <button class="btn ghost" type="button" data-action="reset-phrase-slots">Tout réinitialiser</button>
+      </div>
+    </div>
+  `;
+}
+
+async function tryValidatePhraseFromSlots(): Promise<void> {
+  const slots = state.final.phraseSlots;
+  if (slots.some((s) => !s)) return;
+  const connectors = TRIZAC_TRAIL.final.phraseConnectors ?? [];
+  let attempt = '';
+  for (let i = 0; i < slots.length; i++) {
+    attempt += (connectors[i] ?? ' ') + slots[i];
+  }
+  attempt += connectors[slots.length] ?? '';
+  state.final.phraseAttempts += 1;
+  if (await matchesHash(attempt, TRIZAC_TRAIL.final.phraseAnswerHash)) {
+    state.final.phraseSolved = true;
+    selectedFragment = undefined;
+    setMessage('Phrase finale validée !', 'ok');
+    persistAndRender();
+  } else {
+    // Sauvegarde silencieuse : on laisse le joueur ajuster sans toast intrusif.
+    saveState(state);
+  }
+}
+
+function onPhraseChipClick(fragment: string): void {
+  const slots = state.final.phraseSlots;
+  const usedIdx = slots.findIndex((s) => s === fragment);
+  if (usedIdx >= 0) {
+    // Reprend un fragment déjà posé.
+    slots[usedIdx] = '';
+    selectedFragment = undefined;
+    saveState(state);
+    render();
+    return;
+  }
+  // Toggle de la sélection.
+  selectedFragment = selectedFragment === fragment ? undefined : fragment;
+  render();
+}
+
+async function onPhraseSlotClick(index: number): Promise<void> {
+  const slots = state.final.phraseSlots;
+  if (selectedFragment) {
+    slots[index] = selectedFragment;
+    selectedFragment = undefined;
+    saveState(state);
+    await tryValidatePhraseFromSlots();
+    // tryValidatePhraseFromSlots déclenche déjà render() en cas de succès ;
+    // dans les autres cas on doit forcer le re-render pour montrer le dépôt.
+    if (!state.final.phraseSolved) render();
+  } else if (slots[index]) {
+    slots[index] = '';
+    saveState(state);
+    render();
+  }
+}
+
+function renderSecretReveal(): string {
+  if (!state.final.codeSolved) return '';
+  return `
+    <div class="parchment" style="margin-top:1rem;">
+      <span class="parchment-label">Secret de Triz</span>
+      <p class="parchment-words"><span style="--i:0">TRIZAC</span></p>
+      <p class="small">Bravo. La dernière boîte t'attendait au Couvent, derrière le panneau, à deux pas de la Mairie. Triz garde encore quelques mystères : reviens un jour explorer le plateau.</p>
+    </div>
   `;
 }
 
@@ -776,29 +1388,87 @@ function renderScorePanel(): string {
       ${
         state.final.codeSolved
           ? `<div class="notice ok"><strong>Enquête terminée.</strong> Score final : ${score.total} points.</div>
-             <button class="btn primary full" data-action="share">📣 Partager mon score</button>
-             <p class="small">Astuce : fais une capture d’écran de cette carte pour la partager.</p>`
+             <button class="btn primary full" data-action="share">📣 Partager mon score sur Facebook</button>
+             <p class="small">Tu seras redirigé·e vers Facebook : <strong>sélectionne le groupe Trizac</strong> dans le sélecteur de destination pour publier ton score avec un aperçu du jeu.</p>`
           : '<p class="small">Le score reste local à ce téléphone : aucune base de données, aucun classement global.</p>'
       }
     </section>
   `;
 }
 
-async function shareScore(): Promise<void> {
+/**
+ * Construit le texte du partage de score. Pas trop long pour rester lisible
+ * dans la zone « commentaire » d'un post Facebook (ou tweet).
+ */
+function buildShareText(): string {
   const score = computeScore(state);
   const { current } = computeRank(state);
-  const text = `🔎 Geocaching de l'estive — ${current.label}\n${solvedCount(state)}/${TRIZAC_TRAIL.boxes.length} sceaux · ${score.total} points\n« ${collectedPhrase(state)} »`;
-  try {
-    if (navigator.share) {
-      await navigator.share({ title: "Geocaching de l'estive", text });
-    } else if (navigator.clipboard) {
-      await navigator.clipboard.writeText(text);
-      setMessage('Score copié dans le presse-papier.', 'ok');
-      render();
+  return [
+    `🔎 Geocaching de l'estive — ${current.label}`,
+    `${solvedCount(state)}/${TRIZAC_TRAIL.boxes.length} sceaux · ${score.total} points`,
+    `« ${collectedPhrase(state)} »`,
+    'Viens essayer le parcours à Trizac !'
+  ].join('\n');
+}
+
+/**
+ * URL publique de l'app à partager. En prod, fournie via `VITE_PUBLIC_URL`
+ * (cf. .env.example). En l'absence, on retombe sur `window.location.origin`
+ * — utile en dev, mais Facebook ne fera pas d'aperçu sur localhost.
+ */
+function getShareUrl(): string {
+  const envUrl = import.meta.env.VITE_PUBLIC_URL as string | undefined;
+  return (envUrl && envUrl.length > 0 ? envUrl : window.location.origin).replace(/\/$/, '');
+}
+
+async function shareScore(): Promise<void> {
+  const text = buildShareText();
+  const url = getShareUrl();
+
+  // 1) Web Share API : sur mobile (iOS/Android), ouvre le picker natif qui
+  //    inclut Facebook (et son flot interne pour publier dans un groupe).
+  //    L'URL portera les balises Open Graph pour un aperçu riche.
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: "Geocaching de l'estive", text, url });
+      return;
+    } catch (error) {
+      // Annulé par l'utilisateur : on ne tombe pas en fallback (l'intention
+      // était claire). DOMException name "AbortError".
+      if ((error as DOMException)?.name === 'AbortError') return;
+      // Sinon (pas supporté, refus de permission), on bascule sur Facebook.
     }
-  } catch {
-    // Partage annulé par l'utilisateur : rien à faire.
   }
+
+  // 2) Bureau ou navigateur sans Web Share : on ouvre directement le dialogue
+  //    de partage Facebook. L'utilisateur choisit le groupe Trizac dedans.
+  shareScoreOnFacebook(text, url);
+}
+
+function shareScoreOnFacebook(text: string, url: string): void {
+  // sharer.php : URL publique pour la prévisualisation OG.
+  // `quote` est obsolète depuis 2017 côté Facebook : on copie le texte dans
+  // le presse-papier en parallèle pour que l'utilisateur le colle facilement.
+  const shareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`;
+  if (navigator.clipboard) {
+    void navigator.clipboard
+      .writeText(text)
+      .then(() => {
+        setMessage(
+          'Texte copié. Choisis le groupe Trizac dans Facebook puis colle-le dans le post.',
+          'info'
+        );
+        render();
+      })
+      .catch(() => {
+        setMessage('Sélectionne le groupe Trizac dans Facebook pour publier.', 'info');
+        render();
+      });
+  } else {
+    setMessage('Sélectionne le groupe Trizac dans Facebook pour publier.', 'info');
+    render();
+  }
+  window.open(shareUrl, '_blank', 'noopener,noreferrer,width=620,height=700');
 }
 
 function bindGameEvents(): void {
@@ -817,13 +1487,102 @@ function bindGameEvents(): void {
     app.querySelector<HTMLFormElement>(`[data-riddle-form="${box.id}"]`)?.addEventListener('submit', (event) => {
       void submitRiddleAnswer(event, box);
     });
+
+    // Auto-validation : on hash la saisie courante (debouncée). Si elle correspond
+    // au hash attendu, on déclenche la même mécanique que le submit, sans gonfler
+    // le compteur d'essais sur chaque frappe.
+    const unlockInput = app.querySelector<HTMLInputElement>(
+      `[data-unlock-form="${box.id}"] [name="unlock-code"]`
+    );
+    if (unlockInput) bindAutoCheck(unlockInput, (value) => tryAutoUnlock(box, value));
+
+    const riddleInput = app.querySelector<HTMLInputElement>(
+      `[data-riddle-form="${box.id}"] [name="riddle-answer"]`
+    );
+    if (riddleInput) bindAutoCheck(riddleInput, (value) => tryAutoSolve(box, value));
   });
 
-  app.querySelectorAll<HTMLButtonElement>('[data-hint-box]').forEach((button) => {
+  app.querySelectorAll<HTMLButtonElement>('[data-fiche-step]').forEach((button) => {
     button.addEventListener('click', () => {
-      const box = TRIZAC_TRAIL.boxes.find((item) => item.id === button.dataset.hintBox);
-      if (box) revealHint(box);
+      const boxId = button.dataset.ficheBox;
+      const step = Number(button.dataset.ficheStep) as FicheStep;
+      if (!boxId || !(step === 1 || step === 2 || step === 3)) return;
+      activeFicheStepByBox.set(boxId, step);
+      render();
     });
+  });
+
+  TRIZAC_TRAIL.boxes.forEach((box) => {
+    app.querySelector<HTMLFormElement>(`[data-stone-form="${box.id}"]`)?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const form = event.currentTarget as HTMLFormElement;
+      const input = form.elements.namedItem('stone-value') as HTMLInputElement | null;
+      const value = input?.value.trim() ?? '';
+      state.boxes[box.id].notes.stoneValue = value;
+      // Après validation de l'étape 3, on enchaîne directement sur l'indice
+      // (fiche) de la boîte suivante non encore complétée.
+      const nextBox = findNextUnfinishedBox(box);
+      if (nextBox) {
+        state.activeBoxId = nextBox.id;
+        activeView = 'fiche';
+        setMessage(`Valeur enregistrée. Direction la boîte ${nextBox.order} · ${nextBox.name}.`, 'ok');
+      } else {
+        activeView = 'progression';
+        setMessage('Valeur enregistrée. 7 boîtes terminées : place à l’énigme finale !', 'ok');
+      }
+      persistAndRender();
+    });
+  });
+
+  app.querySelectorAll<HTMLButtonElement>('[data-decoder-box]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const box = TRIZAC_TRAIL.boxes.find((item) => item.id === button.dataset.decoderBox);
+      if (box) revealDecoder(box);
+    });
+  });
+
+  app.querySelectorAll<HTMLButtonElement>('[data-cadenas-box]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const box = TRIZAC_TRAIL.boxes.find((item) => item.id === button.dataset.cadenasBox);
+      if (box) revealCadenas(box);
+    });
+  });
+
+  // Carnet : chaque champ persiste à la frappe sans re-render lourd (pas de DOM
+  // reset pendant que le joueur tape). Le re-render arrivera naturellement au
+  // prochain changement de vue.
+  app
+    .querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-carnet-field]')
+    .forEach((el) => {
+      el.addEventListener('input', () => {
+        const boxId = el.dataset.carnetBox;
+        const field = el.dataset.carnetField as keyof import('./types').BoxNotes | undefined;
+        if (!boxId || !field) return;
+        updateCarnetNote(boxId, field, el.value);
+      });
+    });
+
+  // Board de phrase finale : palette + slots. Le drag (pointer events) est
+  // géré globalement par setupPhraseDrag ; ici on câble le fallback tap.
+  app.querySelectorAll<HTMLButtonElement>('[data-fragment]').forEach((button) => {
+    button.addEventListener('click', () => {
+      if (isPhraseDragSuppressedClick()) return;
+      const fragment = button.dataset.fragment;
+      if (fragment) onPhraseChipClick(fragment);
+    });
+  });
+  app.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach((button) => {
+    button.addEventListener('click', () => {
+      if (isPhraseDragSuppressedClick()) return;
+      const idx = Number(button.dataset.slot);
+      if (Number.isFinite(idx)) void onPhraseSlotClick(idx);
+    });
+  });
+  app.querySelector<HTMLButtonElement>('[data-action="reset-phrase-slots"]')?.addEventListener('click', () => {
+    state.final.phraseSlots = ['', '', '', '', '', '', ''];
+    selectedFragment = undefined;
+    setMessage('Tous les fragments sont revenus dans la palette.', 'info');
+    persistAndRender();
   });
 
   app.querySelector('[data-action="rot13"]')?.addEventListener('click', () => {
@@ -842,10 +1601,6 @@ function bindGameEvents(): void {
     const input = app.querySelector<HTMLInputElement>('[data-tool="alphabet-input"]');
     const output = app.querySelector<HTMLOutputElement>('[data-tool="alphabet-output"]');
     if (input && output) output.value = alphabetRanks(input.value);
-  });
-
-  app.querySelector<HTMLFormElement>('[data-final-phrase-form]')?.addEventListener('submit', (event) => {
-    void submitFinalPhrase(event);
   });
 
   app.querySelector<HTMLFormElement>('[data-mystery-code-form]')?.addEventListener('submit', (event) => {
@@ -987,6 +1742,10 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 
 // Bannière « Installer en PWA » (indépendante du cycle de rendu de #app).
 initPwaInstall();
+
+// Drag-and-drop des fragments de phrase finale : un seul setup global, les
+// listeners pointermove/up vivent sur window et survivent aux re-renders.
+setupPhraseDrag();
 
 render();
 

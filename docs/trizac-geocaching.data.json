@@ -1,0 +1,266 @@
+{
+  "$comment": "Source de donnees canonique du jeu de geocaching de Trizac. Single source of truth pour la PWA. NE PAS publier les solutions cote client en clair : voir GEOCACHING-TRIZAC.md, section 'Logique applicative'.",
+  "meta": {
+    "id": "geocaching-trizac",
+    "titre": "L'Inquistaire Auvernhat",
+    "sousTitre": "Le Detective Auvergnat - Le Geochaching de Trizac",
+    "mascotte": {
+      "nom": "Triz",
+      "description": "La vache trizacoise qui guide le joueur a la decouverte du village de Trizac, a travers enigmes et cachettes."
+    },
+    "commune": "Trizac",
+    "departement": "Cantal",
+    "region": "Auvergne-Rhone-Alpes",
+    "langue": "fr",
+    "version": "1.0.0",
+    "secretFinal": "TRIZAC",
+    "anneeMystere": 2026,
+    "nombreBoites": 8,
+    "nombreBoitesAParcourir": 7
+  },
+  "regles": {
+    "ordreLibre": true,
+    "ordreLibrePortee": "Les boites 1 a 7 peuvent etre faites dans n'importe quel ordre. La boite 8 est l'aboutissement.",
+    "consigneIntegrite": "Tout ce qui est dans les boites doit rester dedans pour le bon deroulement du parcours pour les enqueteurs suivants. Noter les reponses et prendre des photos si besoin, mais ne rien emporter.",
+    "materielRequis": ["Papier", "Stylo"],
+    "responsabilite": "Activite proposee en autonomie, sous l'entiere responsabilite des participants.",
+    "respect": "Merci de respecter les lieux et l'intimite des habitants."
+  },
+  "outilsNavigation": {
+    "googleMaps": {
+      "url": "https://www.google.fr/maps",
+      "usage": "Saisir le Plus Code ou les coordonnees GPS dans la barre de recherche puis valider."
+    },
+    "cartesIGN": {
+      "usage": "Saisir les coordonnees GPS au format 'latitude longitude' dans l'application Cartes IGN."
+    }
+  },
+  "chiffrement": {
+    "type": "ROT13",
+    "libelle": "Cle de dechiffrement",
+    "regle": "Le haut remplace le bas et le bas remplace le haut (A<->N, B<->O, ...).",
+    "table": {
+      "A": "N", "B": "O", "C": "P", "D": "Q", "E": "R", "F": "S",
+      "G": "T", "H": "U", "I": "V", "J": "W", "K": "X", "L": "Y", "M": "Z",
+      "N": "A", "O": "B", "P": "C", "Q": "D", "R": "E", "S": "F",
+      "T": "G", "U": "H", "V": "I", "W": "J", "X": "K", "Y": "L", "Z": "M"
+    }
+  },
+  "depart": {
+    "id": "la-mairie",
+    "nom": "La Mairie",
+    "type": "depart",
+    "localisation": {
+      "plusCode": "7G3Q+97R",
+      "plusCodeComplet": "7G3Q+97R Trizac",
+      "gpsIGN": null
+    }
+  },
+  "boites": [
+    {
+      "numero": 1,
+      "id": "eglise-st-beauzire",
+      "nom": "L'Eglise St Beauzire",
+      "localisation": {
+        "plusCode": "7G3Q+F3V",
+        "plusCodeComplet": "7G3Q+F3V Trizac",
+        "gpsIGN": { "lat": 45.25375, "lon": 2.5376 }
+      },
+      "indiceParcours": "Emprunter d'abord l'allee des jardins en observant ses murs pour trouver le code.",
+      "enigme": {
+        "type": "observation",
+        "source": "Murs de l'allee des jardins",
+        "indiceLocalisationSource": "7G3P+5PP Trizac",
+        "contrainte": null,
+        "solution": "1894"
+      },
+      "code": "1894",
+      "pierre": { "nom": "CASCADE", "valeur": 100 },
+      "mot": { "chiffre": "QREAVRER OBVGR", "clair": "DERNIERE BOITE" }
+    },
+    {
+      "numero": 2,
+      "id": "croix-de-bethleem",
+      "nom": "La Croix de Bethleem",
+      "localisation": {
+        "plusCode": "7G3R+CPV",
+        "plusCodeComplet": "7G3R+CPV Trizac",
+        "gpsIGN": { "lat": 45.25362, "lon": 2.54179 }
+      },
+      "indiceParcours": "Prendre la rue du Lavoir puis la rue de Lachamp. Reperer sur le chemin l'enseigne du cafe : elle contient le prochain code.",
+      "enigme": {
+        "type": "observation",
+        "source": "Enseigne du cafe (rue du Lavoir / rue de Lachamp)",
+        "contrainte": "Aucun chiffre double",
+        "solution": "1540"
+      },
+      "code": "1540",
+      "pierre": { "nom": "PUY MARY", "valeur": 45 },
+      "mot": { "chiffre": "QRCNEG", "clair": "DEPART" }
+    },
+    {
+      "numero": 3,
+      "id": "ancienne-ecole-de-garcon",
+      "nom": "L'Ancienne Ecole de Garcon",
+      "localisation": {
+        "plusCode": "7G3Q+2G9",
+        "plusCodeComplet": "7G3Q+2G9 Trizac",
+        "gpsIGN": { "lat": 45.25255, "lon": 2.53885 }
+      },
+      "indiceParcours": "Avant de rejoindre la rue des arcades, passer par 'Le Garage' et descendre la rue de l'Estive. C'est sur ces murs que se trouve le prochain code.",
+      "enigme": {
+        "type": "observation",
+        "source": "Murs de la rue de l'Estive",
+        "contrainte": "Code encadre par les lettres RF",
+        "solution": "1914"
+      },
+      "code": "1914",
+      "pierre": { "nom": "GENTIANE", "valeur": 116 },
+      "mot": { "chiffre": "GBA CBVAG", "clair": "TON POINT" }
+    },
+    {
+      "numero": 4,
+      "id": "le-foirail",
+      "nom": "Le Foirail",
+      "localisation": {
+        "plusCode": "7G2R+45C",
+        "plusCodeComplet": "7G2R+45C Trizac",
+        "gpsIGN": { "lat": 45.25032, "lon": 2.54046 }
+      },
+      "indiceParcours": "Monter tout en haut du foirail, la ou les 3 arbres regnent et ou l'ancien abreuvoir guide. Continuer quelques metres vers la route des montagnes jusqu'a l'intersection, puis regarder les panneaux.",
+      "enigme": {
+        "type": "observation",
+        "source": "Panneaux de direction a l'intersection (vers la route des montagnes)",
+        "contrainte": "Valette precede Collandre",
+        "solution": "1012"
+      },
+      "code": "1012",
+      "pierre": { "nom": "VACHE", "valeur": 500 },
+      "mot": { "chiffre": "QREEVRER", "clair": "DERRIERE" }
+    },
+    {
+      "numero": 5,
+      "id": "route-des-montagnes",
+      "nom": "La Route des Montagnes",
+      "localisation": {
+        "plusCode": "6HV3+F94",
+        "plusCodeComplet": "6HV3+F94 Trizac",
+        "gpsIGN": { "lat": 45.24363, "lon": 2.55346 }
+      },
+      "indiceParcours": "La cle de l'enigme (legende morse) est imprimee sur la boite.",
+      "enigme": {
+        "type": "morse",
+        "source": "Grille en code morse, legende presente sur la boite",
+        "morse": ["·····", "···−−", "−−−−·", "−−−··"],
+        "contrainte": "Decoder chaque groupe morse en chiffre",
+        "solution": "5398"
+      },
+      "code": "5398",
+      "pierre": { "nom": "VOLCAN", "valeur": 30 },
+      "mot": { "chiffre": "ERGBHEAR", "clair": "RETOURNE" }
+    },
+    {
+      "numero": 6,
+      "id": "chemin-du-calvaire",
+      "nom": "Chemin du Calvaire",
+      "localisation": {
+        "plusCode": "6GVP+QG7",
+        "plusCodeComplet": "6GVP+QG7 Trizac",
+        "gpsIGN": { "lat": 45.24442, "lon": 2.53631 }
+      },
+      "indiceParcours": "Depuis la boite 5, a l'intersection prendre a droite et redescendre par le lieu-dit 'Chavaroche' jusqu'a la route de Mauriac. Traverser, prendre le chemin en face et suivre le sentier sous les arbres.",
+      "enigme": {
+        "type": "rang-alphabet",
+        "enonce": "Le CODE est C0DE quand chaque lettre numerotee est a sa place dans l'alphabet. Attention a l'intrus !",
+        "explication": "C = 3e lettre, 0 = l'intrus (reste 0), D = 4e lettre, E = 5e lettre => 3-0-4-5.",
+        "solution": "3045"
+      },
+      "code": "3045",
+      "pierre": { "nom": "FROMAGE", "valeur": 20 },
+      "mot": { "chiffre": "PBHIRAG", "clair": "COUVENT" }
+    },
+    {
+      "numero": 7,
+      "id": "plan-d-eau",
+      "nom": "Le Plan d'Eau",
+      "localisation": {
+        "plusCode": "6GWP+XFM",
+        "plusCodeComplet": "6GWP+XFM Trizac",
+        "gpsIGN": { "lat": 45.24745, "lon": 2.53616 }
+      },
+      "indiceParcours": "Trouver le nom du plan d'eau, puis dechiffrer le code.",
+      "enigme": {
+        "type": "substitution-produit",
+        "enonce": "« Le ?x?x?x?x?x?x? » - multiplier les valeurs des lettres du nom.",
+        "nomLieu": "PIOULAT",
+        "table": { "A": 4, "E": 9, "I": 5, "O": 4, "U": 3, "Y": 6, "L": 1, "M": 3, "N": 7, "S": 2, "P": 8, "T": 1 },
+        "calcul": "P x I x O x U x L x A x T = 8 x 5 x 4 x 3 x 1 x 4 x 1 = 1920",
+        "solution": "1920"
+      },
+      "code": "1920",
+      "pierre": { "nom": "MILAN", "valeur": 300 },
+      "mot": { "chiffre": "CNAARNH", "clair": "PANNEAU" }
+    },
+    {
+      "numero": 8,
+      "id": "le-couvent",
+      "nom": "Le Couvent",
+      "estFinale": true,
+      "localisation": {
+        "plusCode": null,
+        "plusCodeComplet": null,
+        "gpsIGN": null,
+        "indication": "Emplacement non donne en clair : il se deduit de la phrase finale. Au Couvent, derriere le panneau, pres du point de depart (la Mairie)."
+      },
+      "indiceParcours": "Resoudre la phrase finale (mots dechiffres) pour localiser la boite, puis calculer l'equation des pierres pour obtenir le code.",
+      "enigme": {
+        "type": "equation-pierres",
+        "reference": "equationFinale",
+        "solution": "2026"
+      },
+      "code": "2026",
+      "pierre": null,
+      "secret": "TRIZAC"
+    }
+  ],
+  "pierres": [
+    { "nom": "CASCADE", "valeur": 100, "boite": 1 },
+    { "nom": "PUY MARY", "valeur": 45, "boite": 2 },
+    { "nom": "GENTIANE", "valeur": 116, "boite": 3 },
+    { "nom": "VACHE", "valeur": 500, "boite": 4 },
+    { "nom": "VOLCAN", "valeur": 30, "boite": 5 },
+    { "nom": "FROMAGE", "valeur": 20, "boite": 6 },
+    { "nom": "MILAN", "valeur": 300, "boite": 7 }
+  ],
+  "equationFinale": {
+    "libelle": "(Milan x Fromage) / Cascade + Vache + (Puy Mary x Volcan) + Gentiane = CODE MYSTERE",
+    "expression": "(300 * 20) / 100 + 500 + (45 * 30) + 116",
+    "regle": "Respecter les priorites mathematiques : parentheses, puis x et /, puis + et -.",
+    "etapes": [
+      "(300 * 20) / 100 = 60",
+      "(45 * 30) = 1350",
+      "60 + 500 + 1350 + 116 = 2026"
+    ],
+    "resultat": 2026,
+    "ouvreBoite": 8
+  },
+  "phraseFinale": {
+    "gabarit": "________ a ________ ________ de ________. La ________ ________ est au ________. ________ le ________ !",
+    "texte": "RETOURNE a TON POINT de DEPART. La DERNIERE BOITE est au COUVENT. DERRIERE le PANNEAU !",
+    "composants": [
+      { "position": 1, "mot": "RETOURNE", "boite": 5 },
+      { "position": 2, "mot": "TON POINT", "boite": 3 },
+      { "position": 3, "mot": "DEPART", "boite": 2 },
+      { "position": 4, "mot": "DERNIERE BOITE", "boite": 1 },
+      { "position": 5, "mot": "COUVENT", "boite": 6 },
+      { "position": 6, "mot": "DERRIERE", "boite": 4 },
+      { "position": 7, "mot": "PANNEAU", "boite": 7 }
+    ],
+    "revele": "L'emplacement de la 8e et derniere boite : au Couvent, derriere le panneau, pres du point de depart (la Mairie)."
+  },
+  "contacts": {
+    "aideInformations": "06.75.94.13.37 (par SMS)",
+    "mairie": "04 71 78 60 37",
+    "pompier": "18 ou 112"
+  }
+}

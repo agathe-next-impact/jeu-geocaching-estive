@@ -576,6 +576,380 @@ textarea {
   font-weight: 700;
 }
 
+/* Variante « porte fermée » : le décrypteur ROT13 reste accessible mais
+   exige un opt-in explicite (perte de points). Couleur ambre pour signaler
+   l'avertissement sans bloquer. */
+.helper-tool--gated {
+  background: #fff6e1;
+  border: 1px dashed #d99a2f;
+}
+
+.helper-tool--gated strong {
+  color: #8a5a08;
+}
+
+.helper-tool--revealed {
+  border: 1px solid var(--galet);
+}
+
+/* Petite ligne d'info sous les champs auto-validés. */
+.auto-validate-note {
+  margin: 0.4rem 0 0;
+  color: var(--gentian);
+  opacity: 0.85;
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Étapes isolées dans la fiche d'une boîte : 1. Code, 2. Énigme,
+   3. Pierre. Chaque onglet ne montre QUE le contenu de son étape.
+   ────────────────────────────────────────────────────────────── */
+.fiche-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.35rem;
+  margin: 0.9rem 0;
+  padding: 0.3rem;
+  background: var(--accent-soft);
+  border-radius: var(--radius-md);
+}
+
+.fiche-step-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.55rem 0.4rem;
+  border: none;
+  border-radius: calc(var(--radius-md) - 4px);
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.fiche-step-tab.active {
+  background: var(--surface);
+  color: var(--brand);
+  box-shadow: 0 1px 3px rgba(65, 73, 90, 0.12);
+}
+
+.fiche-step-tab.done .fiche-step-num {
+  background: var(--accent);
+  color: #fff;
+}
+
+.fiche-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--galet);
+  color: var(--brand);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.fiche-step-tab.active .fiche-step-num {
+  background: var(--brand);
+  color: #fff;
+}
+
+.fiche-step-tab.locked {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.fiche-step-tab.locked:hover {
+  background: transparent;
+}
+
+.fiche-step-lock {
+  font-size: 0.78rem;
+  margin-left: 0.15rem;
+}
+
+.fiche-step-label {
+  font-size: 0.9rem;
+}
+
+.fiche-step {
+  display: grid;
+  gap: 0.75rem;
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Carnet de route : un onglet pour consigner cadenas, pierres,
+   brouillon. Chaque boîte = une fiche dépliable.
+   ────────────────────────────────────────────────────────────── */
+.carnet-sheets {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.carnet-sheet {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.carnet-sheet > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.8rem 0.9rem;
+  font-weight: 600;
+}
+
+.carnet-sheet > summary::-webkit-details-marker {
+  display: none;
+}
+
+.carnet-sheet-num {
+  flex: 0 0 1.9rem;
+  height: 1.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.carnet-sheet-title {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.carnet-sheet[open] > summary .chev {
+  transform: rotate(90deg);
+}
+
+.carnet-sheet .chev {
+  transition: transform 0.18s ease;
+  color: var(--muted);
+}
+
+.carnet-body {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.25rem 0.9rem 0.9rem;
+  border-top: 1px dashed var(--line);
+}
+
+.carnet-field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.carnet-field > span {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.carnet-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0;
+}
+
+.carnet-line > span:first-child {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.carnet-line--found > strong {
+  font-family: var(--font-script);
+  font-size: 1.4rem;
+  color: var(--brand);
+}
+
+.carnet-phrase-preview {
+  margin: 0.4rem 0 0.6rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-family: var(--font-script);
+  font-size: 1.15rem;
+  color: var(--brand);
+}
+
+.carnet-phrase-preview span {
+  display: inline-block;
+  padding: 0.05rem 0.55rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Phrase finale : palette de fragments (chips) + slots déposables.
+   Tap-to-place : tap chip pour sélectionner, tap slot pour déposer,
+   tap chip déposée pour la reprendre.
+   ────────────────────────────────────────────────────────────── */
+.phrase-board {
+  display: grid;
+  gap: 0.85rem;
+  margin-top: 0.4rem;
+}
+
+.phrase-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.6rem;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  border: 1px solid var(--line);
+}
+
+.phrase-chip {
+  padding: 0.45rem 0.8rem;
+  border: 1.5px solid var(--brand);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--brand);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  font-family: var(--font-script);
+  font-size: 1.1rem;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.12s ease, background 0.18s ease, border-color 0.18s ease;
+}
+
+.phrase-chip:active {
+  cursor: grabbing;
+}
+
+.phrase-chip--dragging {
+  opacity: 0.35;
+}
+
+.phrase-chip--ghost {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  transform: translate(-50%, -50%) rotate(-2deg);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22), 0 2px 6px rgba(0, 0, 0, 0.16);
+  transition: none;
+  animation: none;
+  background: var(--brand);
+  color: #fff;
+  border-color: var(--brand);
+}
+
+.phrase-chip:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: var(--accent-soft);
+}
+
+.phrase-chip.selected {
+  background: var(--brand);
+  color: #fff;
+  box-shadow: 0 0 0 3px rgba(47, 94, 134, 0.22);
+}
+
+.phrase-chip.used {
+  opacity: 0.35;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+.phrase-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: baseline;
+  padding: 0.85rem 0.7rem;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-family: var(--font-script);
+  font-size: clamp(1.1rem, 4vw, 1.45rem);
+  line-height: 1.55;
+  color: var(--brand);
+}
+
+.phrase-glue {
+  font-family: inherit;
+  color: var(--brand);
+}
+
+.phrase-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 5.5rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 0.55rem;
+  font-family: inherit;
+  font-size: inherit;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.12s ease;
+}
+
+.phrase-slot.empty {
+  border: 2px dashed var(--accent);
+  background: transparent;
+  color: var(--muted);
+}
+
+.phrase-slot.empty:hover {
+  background: var(--accent-soft);
+}
+
+.phrase-slot.filled {
+  border: 2px solid var(--brand);
+  background: var(--accent-soft);
+  color: var(--brand);
+  font-weight: 700;
+  cursor: grab;
+}
+
+.phrase-slot.filled:active {
+  cursor: grabbing;
+}
+
+/* Slot survolé par le ghost pendant le drag. */
+.phrase-slot--over {
+  background: var(--brand);
+  color: #fff;
+  border-color: var(--brand);
+  transform: scale(1.05);
+}
+
+.phrase-board--done {
+  display: block;
+}
+
+.phrase-resolved {
+  margin: 0.4rem 0 0;
+  font-family: var(--font-script);
+  font-size: 1.25rem;
+  color: var(--brand);
+}
+
 .footer-actions {
   display: flex;
   flex-wrap: wrap;

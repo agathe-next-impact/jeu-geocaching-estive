@@ -12,6 +12,35 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <!--
+      Open Graph + Twitter Card.
+      Quand un joueur partage l'URL du jeu (via Facebook, WhatsApp, etc.), les
+      réseaux sociaux récupèrent ces balises pour afficher un aperçu riche
+      (titre, description, image). %VITE_PUBLIC_URL% est remplacé au build
+      par la valeur de l'env (cf. .env / .env.example).
+    -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:site_name" content="Geocaching de l'estive" />
+    <meta property="og:title" content="L'Inquistaire Auvernhat — Geocaching de Trizac" />
+    <meta
+      property="og:description"
+      content="Suis Triz la vache : 7 boîtes, 7 énigmes, 1 secret. Un parcours pédestre dans le Cantal."
+    />
+    <meta property="og:url" content="%VITE_PUBLIC_URL%/" />
+    <meta property="og:image" content="%VITE_PUBLIC_URL%/icon-512.png" />
+    <meta property="og:image:width" content="512" />
+    <meta property="og:image:height" content="512" />
+    <meta property="og:image:alt" content="Icône du jeu Geocaching de l'estive à Trizac" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="L'Inquistaire Auvernhat — Geocaching de Trizac" />
+    <meta
+      name="twitter:description"
+      content="Suis Triz la vache : 7 boîtes, 7 énigmes, 1 secret. Un parcours pédestre dans le Cantal."
+    />
+    <meta name="twitter:image" content="%VITE_PUBLIC_URL%/icon-512.png" />
+
     <title>Geocaching de l'estive</title>
   </head>
   <body>

@@ -9,7 +9,10 @@ function createBoxProgress(): BoxProgress {
     solved: false,
     unlockAttempts: 0,
     answerAttempts: 0,
-    hintsUsed: 0
+    hintsUsed: 0,
+    decoderUsed: false,
+    cadenasRevealed: false,
+    notes: { cadenasCode: '', stoneValue: '', freeText: '' }
   };
 }
 
@@ -23,7 +26,8 @@ export function createFreshState(): GameState {
       phraseSolved: false,
       codeSolved: false,
       phraseAttempts: 0,
-      codeAttempts: 0
+      codeAttempts: 0,
+      phraseSlots: ['', '', '', '', '', '', '']
     }
   };
 }
@@ -37,7 +41,15 @@ export function loadState(): GameState {
     if (parsed.version !== 1 || parsed.trailId !== TRIZAC_TRAIL.id) return createFreshState();
 
     for (const box of TRIZAC_TRAIL.boxes) {
-      parsed.boxes[box.id] ??= createBoxProgress();
+      const existing = parsed.boxes[box.id] ?? createBoxProgress();
+      // Migration douce : champs ajoutés après v1 -> valeur par défaut.
+      if (typeof existing.decoderUsed !== 'boolean') existing.decoderUsed = false;
+      if (typeof existing.cadenasRevealed !== 'boolean') existing.cadenasRevealed = false;
+      if (!existing.notes) existing.notes = { cadenasCode: '', stoneValue: '', freeText: '' };
+      parsed.boxes[box.id] = existing;
+    }
+    if (!Array.isArray(parsed.final.phraseSlots) || parsed.final.phraseSlots.length !== 7) {
+      parsed.final.phraseSlots = ['', '', '', '', '', '', ''];
     }
 
     return parsed;

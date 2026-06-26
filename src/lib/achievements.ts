@@ -58,6 +58,8 @@ export function computeRank(state: GameState): { current: Rank; next?: Rank } {
 export function computeBadges(state: GameState): Badge[] {
   const solved = solvedCount(state);
   const totalHints = TRIZAC_TRAIL.boxes.reduce((sum, box) => sum + (state.boxes[box.id]?.hintsUsed ?? 0), 0);
+  const decoderEverUsed = TRIZAC_TRAIL.boxes.some((box) => state.boxes[box.id]?.decoderUsed);
+  const cadenasEverRevealed = TRIZAC_TRAIL.boxes.some((box) => state.boxes[box.id]?.cadenasRevealed);
   const unlockedBoxes = TRIZAC_TRAIL.boxes.filter((box) => state.boxes[box.id]?.unlocked);
   const cleanUnlocks =
     unlockedBoxes.length > 0 && unlockedBoxes.every((box) => state.boxes[box.id].unlockAttempts <= 1);
@@ -68,8 +70,8 @@ export function computeBadges(state: GameState): Badge[] {
       key: 'sans-filet',
       label: 'Sans filet',
       icon: '🪢',
-      hint: 'Aucun indice utilisé',
-      earned: solved > 0 && totalHints === 0
+      hint: 'Aucune aide utilisée',
+      earned: solved > 0 && totalHints === 0 && !decoderEverUsed && !cadenasEverRevealed
     },
     {
       key: 'oeil-salers',
